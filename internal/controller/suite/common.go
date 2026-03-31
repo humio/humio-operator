@@ -1438,3 +1438,88 @@ func CreatePdfRenderServiceAndWait(
 
 	return pdfCR
 }
+
+// MockServer represents a simple HTTP server for testing
+type MockServer struct {
+	Deployment *appsv1.Deployment
+	Service    *corev1.Service
+}
+
+// ConstructMockHTTPServer creates a simple HTTP server deployment and service that returns 200 OK
+func ConstructMockHTTPServer(key types.NamespacedName) *MockServer {
+	labels := map[string]string{
+		"app": key.Name,
+	}
+
+	deployment := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      key.Name,
+			Namespace: key.Namespace,
+		},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: helpers.Int32Ptr(1),
+			Selector: &metav1.LabelSelector{
+				MatchLabels: labels,
+			},
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{
+					Labels: labels,
+				},
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{
+						{
+							Name:  "mock-server",
+							Image: versions.MockHTTPServerImage(),
+							Args:  []string{"-text=OK", "-listen=:80"},
+							Ports: []corev1.ContainerPort{
+								{
+									Name:          "http",
+									ContainerPort: 80,
+									Protocol:      corev1.ProtocolTCP,
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	service := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      key.Name,
+			Namespace: key.Namespace,
+		},
+		Spec: corev1.ServiceSpec{
+			Selector: labels,
+			Ports: []corev1.ServicePort{
+				{
+					Name:     "http",
+					Port:     80,
+					Protocol: corev1.ProtocolTCP,
+				},
+			},
+		},
+	}
+
+	return &MockServer{
+		Deployment: deployment,
+		Service:    service,
+	}
+}
+
+// CleanupMockServer removes the mock server deployment and service
+func CleanupMockServer(ctx context.Context, k8sClient client.Client, mockServer *MockServer) {
+	_ = k8sClient.Delete(ctx, mockServer.Deployment)
+	_ = k8sClient.Delete(ctx, mockServer.Service)
+}
+
+// FindEnvVar returns a pointer to the named environment variable, or nil if not found.
+func FindEnvVar(envVars []corev1.EnvVar, name string) *corev1.EnvVar {
+	for i := range envVars {
+		if envVars[i].Name == name {
+			return &envVars[i]
+		}
+	}
+	return nil
+}

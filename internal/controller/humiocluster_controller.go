@@ -79,6 +79,8 @@ const (
 // +kubebuilder:rbac:groups=core.humio.com,resources=humioclusters,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.humio.com,resources=humioclusters/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core.humio.com,resources=humioclusters/finalizers,verbs=update
+// +kubebuilder:rbac:groups=core.humio.com,resources=humiodependencychecks,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core.humio.com,resources=humiodependencychecks/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core,resources=nodes,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=create;delete;get;list;patch;update;watch
 // +kubebuilder:rbac:groups=core,resources=pods/exec,verbs=create;delete;get;list;patch;update;watch
@@ -236,6 +238,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			r.ensureViewGroupPermissionsConfigMap,
 			r.ensureRolePermissionsConfigMap,
 			r.reconcileSinglePDB,
+			r.ensureDependencyCheckResources,
 		} {
 			if err := fun(ctx, hc, pool); err != nil {
 				return r.updateStatus(ctx, r.Status(), hc, statusOptions().
@@ -405,7 +408,119 @@ func (r *HumioClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&corev1.ConfigMap{}).
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&networkingv1.Ingress{}).
+		Owns(&humiov1alpha1.HumioDependencyCheck{}).
 		Complete(r)
+}
+
+// ensureDependencyCheckResources creates, updates, and garbage-collects HumioDependencyCheck CRs for a node pool.
+func (r *HumioClusterReconciler) ensureDependencyCheckResources(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
+	clusterName := hc.Name
+	namespace := hc.Namespace
+	poolName := hnp.GetRawNodePoolName()
+
+	matchingLabels := kubernetes.LabelsForHumioDependencyCheck(clusterName)
+
+	existingChecks, err := kubernetes.ListHumioDependencyChecks(ctx, r, namespace, matchingLabels)
+	if err != nil {
+		return fmt.Errorf("failed to list HumioDependencyChecks: %w", err)
+	}
+
+	// Filter existing checks to only this pool
+	var poolChecks []humiov1alpha1.HumioDependencyCheck
+	for _, hdc := range existingChecks {
+		if hdc.Spec.NodePoolName == poolName {
+			poolChecks = append(poolChecks, hdc)
+		}
+	}
+
+	// If dependency checking is disabled, delete all owned CRs for this pool
+	if !hnp.DependencyCheckEnabled() {
+		for idx := range poolChecks {
+			r.Log.Info(fmt.Sprintf("Deleting stale HumioDependencyCheck %s (dependency checking disabled)", poolChecks[idx].Name))
+			if err := r.Delete(ctx, &poolChecks[idx]); err != nil && !k8serrors.IsNotFound(err) {
+				return fmt.Errorf("failed to delete HumioDependencyCheck %s: %w", poolChecks[idx].Name, err)
+			}
+		}
+		return nil
+	}
+
+	depConfig := hnp.GetDependencyCheckConfig()
+
+	// Warn about invalid exclude entries
+	if invalidExcludes := ValidateExcludeList(depConfig.Exclude); len(invalidExcludes) > 0 {
+		r.Log.Info(fmt.Sprintf("DependencyCheck config contains invalid exclude values %v (valid: kafka, s3, gcs)", invalidExcludes))
+	}
+
+	// Resolve envVarSourceData so discovery sees env vars from Secrets/ConfigMaps
+	envVarSourceData, _, err := r.getEnvVarSource(ctx, hnp)
+	if err != nil {
+		return fmt.Errorf("failed to get envVarSource for dependency check discovery: %w", err)
+	}
+
+	// Auto-discover checks using the same logic as env var builder
+	discovered := discoverDependencyChecks(hnp.GetEnvironmentVariables(), envVarSourceData, depConfig.Exclude)
+
+	// Build set of desired check types
+	desiredTypes := make(map[string]discoveredCheck)
+	for _, d := range discovered {
+		desiredTypes[d.checkType] = d
+	}
+
+	// Build set of existing check types
+	existingTypes := make(map[string]*humiov1alpha1.HumioDependencyCheck)
+	for idx := range poolChecks {
+		existingTypes[poolChecks[idx].Spec.CheckType] = &poolChecks[idx]
+	}
+
+	// Create missing CRs
+	for checkType, dc := range desiredTypes {
+		if _, exists := existingTypes[checkType]; exists {
+			continue
+		}
+
+		hdcName := kubernetes.DependencyCheckName(clusterName, poolName, checkType)
+		hdc := kubernetes.ConstructHumioDependencyCheck(clusterName, namespace, poolName, checkType)
+
+		if err := controllerutil.SetControllerReference(hc, hdc, r.Scheme()); err != nil {
+			return fmt.Errorf("failed to set controller reference on HumioDependencyCheck %s: %w", hdcName, err)
+		}
+
+		r.Log.Info(fmt.Sprintf("Creating HumioDependencyCheck %s (type=%s, pool=%s)", hdcName, checkType, poolName))
+		if err := r.Create(ctx, hdc); err != nil {
+			if k8serrors.IsAlreadyExists(err) {
+				continue
+			}
+			return fmt.Errorf("failed to create HumioDependencyCheck %s: %w", hdcName, err)
+		}
+
+		// Update status
+		hdc.Status.DiscoverySource = "auto"
+		hdc.Status.ConfiguredEnvVars = dc.envVars
+		hdc.Status.Conditions = []metav1.Condition{
+			{
+				Type:               humiov1alpha1.DependencyCheckConditionTypeConfigured,
+				Status:             metav1.ConditionTrue,
+				LastTransitionTime: metav1.Now(),
+				Reason:             humiov1alpha1.DependencyCheckReasonConfigured,
+				Message:            fmt.Sprintf("Auto-discovered %s dependency check", checkType),
+			},
+		}
+		if err := r.Status().Update(ctx, hdc); err != nil {
+			r.Log.Error(err, fmt.Sprintf("failed to update status for HumioDependencyCheck %s", hdcName))
+		}
+	}
+
+	// Delete stale CRs (check type no longer discovered or now excluded)
+	for checkType, hdc := range existingTypes {
+		if _, desired := desiredTypes[checkType]; !desired {
+			r.Log.Info(fmt.Sprintf("Deleting stale HumioDependencyCheck %s (check type %s no longer discovered)", hdc.Name, checkType))
+			if err := r.Delete(ctx, hdc); err != nil && !k8serrors.IsNotFound(err) {
+				return fmt.Errorf("failed to delete HumioDependencyCheck %s: %w", hdc.Name, err)
+			}
+		}
+	}
+
+	return nil
 }
 
 func (r *HumioClusterReconciler) nodePoolPodsReady(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) (bool, error) {
@@ -600,23 +715,27 @@ func (r *HumioClusterReconciler) logExtraKafkaConfigsDeprecationInfo(ctx context
 	return nil
 }
 
-// getEnvVarSource returns the environment variables from either the configMap or secret that is referenced by envVarSource
-func (r *HumioClusterReconciler) getEnvVarSource(ctx context.Context, hnp *HumioNodePool) (*map[string]string, error) {
+// getEnvVarSource returns the environment variables from the configMaps and secrets referenced by envVarSource.
+// It also returns a secretKeyIndex mapping each env var key to the name of the secret it came from,
+// which is used to generate valueFrom.secretKeyRef entries instead of inlining secret values.
+func (r *HumioClusterReconciler) getEnvVarSource(ctx context.Context, hnp *HumioNodePool) (*map[string]string, map[string]string, error) {
 	var envVarConfigMapName string
 	var envVarSecretName string
 	fullEnvVarKeyValues := map[string]string{}
+	secretKeyIndex := map[string]string{} // envVarName -> secretName
 	for _, envVarSource := range hnp.GetEnvironmentVariablesSource() {
 		if envVarSource.ConfigMapRef != nil {
 			envVarConfigMapName = envVarSource.ConfigMapRef.Name
 			configMap, err := kubernetes.GetConfigMap(ctx, r, envVarConfigMapName, hnp.GetNamespace())
 			if err != nil {
 				if k8serrors.IsNotFound(err) {
-					return nil, fmt.Errorf("environmentVariablesSource was set but no configMap exists by name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
+					return nil, nil, fmt.Errorf("environmentVariablesSource was set but no configMap exists by name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
 				}
-				return nil, fmt.Errorf("unable to get configMap with name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
+				return nil, nil, fmt.Errorf("unable to get configMap with name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
 			}
 			for k, v := range configMap.Data {
 				fullEnvVarKeyValues[k] = v
+				delete(secretKeyIndex, k) // ConfigMap wins: remove stale Secret reference
 			}
 		}
 		if envVarSource.SecretRef != nil {
@@ -624,19 +743,20 @@ func (r *HumioClusterReconciler) getEnvVarSource(ctx context.Context, hnp *Humio
 			secret, err := kubernetes.GetSecret(ctx, r, envVarSecretName, hnp.GetNamespace())
 			if err != nil {
 				if k8serrors.IsNotFound(err) {
-					return nil, fmt.Errorf("environmentVariablesSource was set but no secret exists by name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
+					return nil, nil, fmt.Errorf("environmentVariablesSource was set but no secret exists by name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
 				}
-				return nil, fmt.Errorf("unable to get secret with name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
+				return nil, nil, fmt.Errorf("unable to get secret with name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
 			}
 			for k, v := range secret.Data {
 				fullEnvVarKeyValues[k] = string(v)
+				secretKeyIndex[k] = envVarSecretName
 			}
 		}
 	}
 	if len(fullEnvVarKeyValues) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return &fullEnvVarKeyValues, nil
+	return &fullEnvVarKeyValues, secretKeyIndex, nil
 }
 
 // setImageFromSource will check if imageSource is defined and if it is, it will update spec.Image with the image value
@@ -2931,7 +3051,7 @@ func (r *HumioClusterReconciler) constructPodAttachments(ctx context.Context, hc
 		attachments.dataVolumeSource = hnp.GetDataVolumePersistentVolumeClaimSpecTemplate("")
 	}
 
-	envVarSourceData, err := r.getEnvVarSource(ctx, hnp)
+	envVarSourceData, secretKeyIndex, err := r.getEnvVarSource(ctx, hnp)
 	if err != nil {
 		result, _ := r.updateStatus(ctx, r.Status(), hc, statusOptions().
 			withMessage(r.logErrorAndReturn(err, "got error when getting pod envVarSource").Error()).
@@ -2941,6 +3061,7 @@ func (r *HumioClusterReconciler) constructPodAttachments(ctx context.Context, hc
 	if envVarSourceData != nil {
 		attachments.envVarSourceData = envVarSourceData
 	}
+	attachments.secretKeyIndex = secretKeyIndex
 
 	humioBootstrapTokens, err := kubernetes.ListHumioBootstrapTokens(ctx, r.Client, hc.GetNamespace(), kubernetes.LabelsForHumioBootstrapToken(hc.GetName()))
 	if err != nil {

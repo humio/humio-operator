@@ -318,6 +318,13 @@ type HumioNodeSpec struct {
 
 	// PodDisruptionBudget defines the PDB configuration for this node spec
 	PodDisruptionBudget *HumioPodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
+
+	// DependencyCheck configures startup dependency checking
+	// When configured, the init container will check dependency availability
+	// before allowing the main Humio container to start
+	// If not specified, dependency checks are disabled (backwards compatible)
+	// +optional
+	DependencyCheck *DependencyCheckConfig `json:"dependencyCheck,omitempty"`
 }
 
 // HumioOperatorFeatureFlags contains feature flags applied to the Humio operator.
@@ -409,6 +416,39 @@ type HumioPodDisruptionBudgetSpec struct {
 	// +kubebuilder:validation:Optional
 	Enabled bool `json:"enabled,omitempty"`
 }
+
+// DependencyCheckConfig configures startup dependency checks in the init container.
+// When present (non-nil) on HumioNodeSpec, dependency checking is enabled.
+// Dependencies (kafka, s3, gcs) are auto-discovered from environment variables.
+// +kubebuilder:validation:Optional
+type DependencyCheckConfig struct {
+	// Enforcement controls how dependency check failures are handled:
+	//   required  - (default) pod startup is blocked until all checks pass
+	//   advisory  - failures are logged but pod startup is not blocked
+	//   disabled  - dependency checking is completely disabled
+	// +kubebuilder:validation:Enum=required;advisory;disabled
+	// +kubebuilder:default="required"
+	Enforcement string `json:"enforcement,omitempty"`
+
+	// TimeoutSeconds is the maximum time for the entire dependency check process
+	// +kubebuilder:default=600
+	// +kubebuilder:validation:Minimum=60
+	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
+
+	// RetryIntervalSeconds is the time between retry attempts
+	// +kubebuilder:default=5
+	// +kubebuilder:validation:Minimum=1
+	RetryIntervalSeconds int `json:"retryIntervalSeconds,omitempty"`
+
+	// Exclude lists check types to skip even if auto-discovered from environment variables.
+	// Valid values are: kafka, s3, gcs
+	// +optional
+	Exclude []DependencyCheckType `json:"exclude,omitempty"`
+}
+
+// DependencyCheckType represents the type of dependency check to perform.
+// +kubebuilder:validation:Enum=kafka;s3;gcs
+type DependencyCheckType string
 
 // HumioHostnameSource is the possible references to a hostname value that is stored outside of the HumioCluster resource
 type HumioHostnameSource struct {

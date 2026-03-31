@@ -159,6 +159,7 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			UpdateStrategy:                              hc.Spec.UpdateStrategy,
 			PriorityClassName:                           hc.Spec.PriorityClassName,
 			NodePoolFeatures:                            hc.Spec.NodePoolFeatures,
+			DependencyCheck:                             hc.Spec.DependencyCheck,
 			PodDisruptionBudget:                         hc.Spec.PodDisruptionBudget,
 		},
 		tls:                       hc.Spec.TLS,
@@ -246,6 +247,7 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			UpdateStrategy:                    hnp.UpdateStrategy,
 			PriorityClassName:                 hnp.PriorityClassName,
 			NodePoolFeatures:                  hnp.NodePoolFeatures,
+			DependencyCheck:                   hnp.DependencyCheck,
 			PodDisruptionBudget:               hnp.PodDisruptionBudget,
 		},
 		tls:                       hc.Spec.TLS,
@@ -275,6 +277,12 @@ func (hnp *HumioNodePool) GetNodePoolName() string {
 		return hnp.GetClusterName()
 	}
 	return strings.Join([]string{hnp.GetClusterName(), hnp.nodePoolName}, "-")
+}
+
+// GetRawNodePoolName returns the node pool suffix name without the cluster name prefix.
+// Returns empty string for the default (cluster-level) node pool.
+func (hnp *HumioNodePool) GetRawNodePoolName() string {
+	return hnp.nodePoolName
 }
 
 func (hnp *HumioNodePool) GetNamespace() string {
@@ -974,6 +982,23 @@ func (hnp *HumioNodePool) GetNodePoolFeatureAllowedAPIRequestTypes() []string {
 	return []string{NodePoolFeatureAllowedAPIRequestType}
 }
 
+// GetDependencyCheckConfig returns the dependency check configuration
+func (hnp *HumioNodePool) GetDependencyCheckConfig() *humiov1alpha1.DependencyCheckConfig {
+	return hnp.humioNodeSpec.DependencyCheck
+}
+
+// DependencyCheckEnabled returns true if dependency checking is enabled
+func (hnp *HumioNodePool) DependencyCheckEnabled() bool {
+	if hnp.humioNodeSpec.DependencyCheck == nil {
+		return false
+	}
+	enforcement := hnp.humioNodeSpec.DependencyCheck.Enforcement
+	if enforcement == "" {
+		enforcement = "required"
+	}
+	return enforcement != "disabled"
+}
+
 // AppendHumioContainerEnvVarToManagedFields merges the container into the managed fields for the node pool. for
 // supported fields, see mergeContainers()
 func (hnp *HumioNodePool) AppendHumioContainerEnvVarToManagedFields(envVar corev1.EnvVar) {
@@ -1160,5 +1185,3 @@ func mergeEnvironmentVariables(src, dest *corev1.Container) {
 		}
 	}
 }
-
-// Note: Use EnvVarHasKey from this package to avoid duplicating helpers

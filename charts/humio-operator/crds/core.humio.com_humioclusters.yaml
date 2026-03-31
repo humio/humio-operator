@@ -3756,6 +3756,50 @@ spec:
                     - volumePath
                     type: object
                 type: object
+              dependencyCheck:
+                description: |-
+                  DependencyCheck configures startup dependency checking
+                  When configured, the init container will check dependency availability
+                  before allowing the main Humio container to start
+                  If not specified, dependency checks are disabled (backwards compatible)
+                properties:
+                  enforcement:
+                    default: required
+                    description: |-
+                      Enforcement controls how dependency check failures are handled:
+                        required  - (default) pod startup is blocked until all checks pass
+                        advisory  - failures are logged but pod startup is not blocked
+                        disabled  - dependency checking is completely disabled
+                    enum:
+                    - required
+                    - advisory
+                    - disabled
+                    type: string
+                  exclude:
+                    description: |-
+                      Exclude lists check types to skip even if auto-discovered from environment variables.
+                      Valid values are: kafka, s3, gcs
+                    items:
+                      description: DependencyCheckType represents the type of dependency
+                        check to perform.
+                      enum:
+                      - kafka
+                      - s3
+                      - gcs
+                      type: string
+                    type: array
+                  retryIntervalSeconds:
+                    default: 5
+                    description: RetryIntervalSeconds is the time between retry attempts
+                    minimum: 1
+                    type: integer
+                  timeoutSeconds:
+                    default: 600
+                    description: TimeoutSeconds is the maximum time for the entire
+                      dependency check process
+                    minimum: 60
+                    type: integer
+                type: object
               digestPartitionsCount:
                 description: DigestPartitionsCount is the desired number of digest
                   partitions
@@ -9714,6 +9758,51 @@ spec:
                               required:
                               - volumePath
                               type: object
+                          type: object
+                        dependencyCheck:
+                          description: |-
+                            DependencyCheck configures startup dependency checking
+                            When configured, the init container will check dependency availability
+                            before allowing the main Humio container to start
+                            If not specified, dependency checks are disabled (backwards compatible)
+                          properties:
+                            enforcement:
+                              default: required
+                              description: |-
+                                Enforcement controls how dependency check failures are handled:
+                                  required  - (default) pod startup is blocked until all checks pass
+                                  advisory  - failures are logged but pod startup is not blocked
+                                  disabled  - dependency checking is completely disabled
+                              enum:
+                              - required
+                              - advisory
+                              - disabled
+                              type: string
+                            exclude:
+                              description: |-
+                                Exclude lists check types to skip even if auto-discovered from environment variables.
+                                Valid values are: kafka, s3, gcs
+                              items:
+                                description: DependencyCheckType represents the type
+                                  of dependency check to perform.
+                                enum:
+                                - kafka
+                                - s3
+                                - gcs
+                                type: string
+                              type: array
+                            retryIntervalSeconds:
+                              default: 5
+                              description: RetryIntervalSeconds is the time between
+                                retry attempts
+                              minimum: 1
+                              type: integer
+                            timeoutSeconds:
+                              default: 600
+                              description: TimeoutSeconds is the maximum time for
+                                the entire dependency check process
+                              minimum: 60
+                              type: integer
                           type: object
                         disableInitContainer:
                           default: false
