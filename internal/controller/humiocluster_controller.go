@@ -17,6 +17,7 @@ limitations under the License.
 package controller
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -216,6 +217,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	// create various k8s objects, e.g. Issuer, Certificate, ConfigMap, Ingress, Service, ServiceAccount, ClusterRole, ClusterRoleBinding
 	for _, fun := range []ctxHumioClusterFunc{
+		r.ensureValidCASecret,
 		r.ensureValidCAIssuer,
 		r.ensureHumioClusterCACertBundle,
 		r.ensureHumioClusterKeystoreSecret,
@@ -1251,12 +1253,99 @@ func (r *HumioClusterReconciler) ensureHumioClusterCACertBundle(ctx context.Cont
 	if err != nil {
 		return r.logErrorAndReturn(err, "could not get certificate")
 	}
+
+	// Verify that the issued secret's CA matches the current CA keypair.
+	// A pre-existing secret (e.g. from a previous HumioCluster deployment in the same namespace)
+	// may contain a CA that differs from the current CA keypair. If so, delete the stale secret
+	// so cert-manager re-issues it with the correct CA.
+	if err := r.ensureClusterCertSecretMatchesCA(ctx, hc); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (r *HumioClusterReconciler) ensureClusterCertSecretMatchesCA(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
+	caSecret, err := kubernetes.GetSecret(ctx, r, getCASecretName(hc), hc.Namespace)
+	if err != nil {
+		if k8serrors.IsNotFound(err) {
+			return nil
+		}
+		return r.logErrorAndReturn(err, "could not get CA keypair secret")
+	}
+
+	issuedSecret, err := kubernetes.GetSecret(ctx, r, hc.Name, hc.Namespace)
+	if err != nil {
+		if k8serrors.IsNotFound(err) {
+			return nil
+		}
+		return r.logErrorAndReturn(err, "could not get cluster cert secret")
+	}
+
+	return r.deleteSecretIfCAMismatch(ctx, caSecret, issuedSecret)
+}
+
+// deleteSecretIfCAMismatch compares the CA in a cert-manager issued secret against the current
+// CA keypair. If they don't match, the issued secret is deleted so cert-manager re-issues it.
+func (r *HumioClusterReconciler) deleteSecretIfCAMismatch(ctx context.Context, caSecret *corev1.Secret, issuedSecret *corev1.Secret) error {
+	expectedCA := caSecret.Data["tls.crt"]
+	actualCA := issuedSecret.Data["ca.crt"]
+
+	if len(expectedCA) == 0 || len(actualCA) == 0 {
+		return nil
+	}
+
+	if !bytes.Equal(expectedCA, actualCA) {
+		r.Log.Info(fmt.Sprintf("cert secret %s has a CA that does not match the current CA keypair, deleting stale secret so cert-manager re-issues it", issuedSecret.Name))
+		if err := r.Delete(ctx, issuedSecret); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not delete stale cert secret %s", issuedSecret.Name))
+		}
+	}
+
+	return nil
+}
+
+func (r *HumioClusterReconciler) ensureNodeCertSecretsMatchCA(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
+	caSecret, err := kubernetes.GetSecret(ctx, r, getCASecretName(hc), hc.Namespace)
+	if err != nil {
+		if k8serrors.IsNotFound(err) {
+			return nil
+		}
+		return r.logErrorAndReturn(err, "could not get CA keypair secret")
+	}
+
+	certificates, err := kubernetes.ListCertificates(ctx, r, hnp.GetNamespace(), hnp.GetNodePoolLabels())
+	if err != nil {
+		return r.logErrorAndReturn(err, "could not list node certificates")
+	}
+
+	for _, cert := range certificates {
+		if !strings.HasPrefix(cert.Name, fmt.Sprintf("%s-core", hnp.GetNodePoolName())) {
+			continue
+		}
+		issuedSecret, err := kubernetes.GetSecret(ctx, r, cert.Spec.SecretName, hnp.GetNamespace())
+		if err != nil {
+			if k8serrors.IsNotFound(err) {
+				continue
+			}
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not get node cert secret %s", cert.Spec.SecretName))
+		}
+		if err := r.deleteSecretIfCAMismatch(ctx, caSecret, issuedSecret); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
 func (r *HumioClusterReconciler) ensureHumioNodeCertificates(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
 	if !hnp.TLSEnabled() {
 		return nil
+	}
+
+	// Verify existing pod cert secrets have a CA matching the current CA keypair.
+	if err := r.ensureNodeCertSecretsMatchCA(ctx, hc, hnp); err != nil {
+		return err
 	}
 
 	existingNodeCertCount, err := r.updateNodeCertificates(ctx, hc, hnp)
@@ -2939,7 +3028,6 @@ func (r *HumioClusterReconciler) verifyHumioClusterConfigurationIsValid(ctx cont
 
 	for _, fun := range []ctxHumioClusterFunc{
 		r.ensureLicenseIsValid,
-		r.ensureValidCASecret,
 		r.ensureHeadlessServiceExists,
 		r.ensureInternalServiceExists,
 		r.validateUserDefinedServiceAccountsExists,
