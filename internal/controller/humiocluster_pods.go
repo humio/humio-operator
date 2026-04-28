@@ -162,11 +162,6 @@ func constructBasePod(hnp *HumioNodePool, humioNodeName string, attachments *pod
 							ContainerPort: ElasticPort,
 							Protocol:      "TCP",
 						},
-						{
-							Name:          PrometheusMetricsPortName,
-							ContainerPort: hnp.GetHumioPrometheusMetricsServicePort(),
-							Protocol:      "TCP",
-						},
 					},
 					Env: hnp.GetEnvironmentVariables(),
 					VolumeMounts: []corev1.VolumeMount{
@@ -209,6 +204,18 @@ func constructBasePod(hnp *HumioNodePool, humioNodeName string, attachments *pod
 	humioIdx, err := kubernetes.GetContainerIndexByName(pod, HumioContainerName)
 	if err != nil {
 		return &corev1.Pod{}, err
+	}
+
+	if promPortStr := EnvVarValue(pod.Spec.Containers[humioIdx].Env, "PROMETHEUS_METRICS_PORT"); promPortStr != "" {
+		promPort, err := strconv.ParseInt(promPortStr, 10, 32)
+		if err != nil {
+			return &corev1.Pod{}, fmt.Errorf("invalid PROMETHEUS_METRICS_PORT value %q: %w", promPortStr, err)
+		}
+		pod.Spec.Containers[humioIdx].Ports = append(pod.Spec.Containers[humioIdx].Ports, corev1.ContainerPort{
+			Name:          PrometheusMetricsPortName,
+			ContainerPort: int32(promPort),
+			Protocol:      "TCP",
+		})
 	}
 
 	// If envFrom is set on the HumioCluster spec, add it to the pod spec. Add an annotation with the hash of the env
@@ -733,10 +740,10 @@ func findAvailableVolumeSourceForPod(hnp *HumioNodePool, podList []corev1.Pod, p
 	return hnp.GetDataVolumeSource(), nil
 }
 
-// EnvVarRawValue returns the raw Value field of the named environment variable,
+// EnvVarValue returns the raw Value field of the named environment variable,
 // including empty string. Entries with a ValueFrom source have an empty Value field
 // and will return empty string.
-func EnvVarRawValue(envVars []corev1.EnvVar, key string) string {
+func EnvVarValue(envVars []corev1.EnvVar, key string) string {
 	for _, envVar := range envVars {
 		if envVar.Name == key {
 			return envVar.Value

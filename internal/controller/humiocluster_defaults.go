@@ -151,7 +151,6 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			ImageSource:                                 hc.Spec.ImageSource,
 			HumioESServicePort:                          hc.Spec.HumioESServicePort,
 			HumioServicePort:                            hc.Spec.HumioServicePort,
-			HumioPrometheusMetricsServicePort:           hc.Spec.HumioPrometheusMetricsServicePort,
 			HumioServiceType:                            hc.Spec.HumioServiceType,
 			HumioServiceAnnotations:                     hc.Spec.HumioServiceAnnotations,
 			InitServiceAccountName:                      hc.Spec.InitServiceAccountName,
@@ -239,7 +238,6 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			ImageSource:                       hnp.ImageSource,
 			HumioESServicePort:                hnp.HumioESServicePort,
 			HumioServicePort:                  hnp.HumioServicePort,
-			HumioPrometheusMetricsServicePort: hnp.HumioPrometheusMetricsServicePort,
 			HumioServiceType:                  hnp.HumioServiceType,
 			HumioServiceAnnotations:           hnp.HumioServiceAnnotations,
 			InitServiceAccountName:            hnp.InitServiceAccountName,
@@ -469,7 +467,6 @@ func (hnp *HumioNodePool) GetEnvironmentVariables() []corev1.EnvVar {
 
 		{Name: "HUMIO_PORT", Value: strconv.Itoa(HumioPort)},
 		{Name: "ELASTIC_PORT", Value: strconv.Itoa(ElasticPort)},
-		{Name: "PROMETHEUS_METRICS_PORT", Value: strconv.Itoa(int(hnp.GetHumioPrometheusMetricsServicePort()))},
 		{Name: "DEFAULT_DIGEST_REPLICATION_FACTOR", Value: strconv.Itoa(hnp.GetTargetReplicationFactor())},
 		{Name: "DEFAULT_SEGMENT_REPLICATION_FACTOR", Value: strconv.Itoa(hnp.GetTargetReplicationFactor())},
 		{Name: "INGEST_QUEUE_INITIAL_PARTITIONS", Value: strconv.Itoa(hnp.GetDigestPartitionsCount())},
@@ -887,13 +884,6 @@ func (hnp *HumioNodePool) GetHumioESServicePort() int32 {
 		return hnp.humioNodeSpec.HumioESServicePort
 	}
 	return ElasticPort
-}
-
-func (hnp *HumioNodePool) GetHumioPrometheusMetricsServicePort() int32 {
-	if hnp.humioNodeSpec.HumioPrometheusMetricsServicePort != 0 {
-		return hnp.humioNodeSpec.HumioPrometheusMetricsServicePort
-	}
-	return PrometheusMetricsPort
 }
 
 func (hnp *HumioNodePool) GetServiceType() corev1.ServiceType {
