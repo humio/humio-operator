@@ -122,6 +122,7 @@ func ConstructPod(hnp *HumioNodePool, humioNodeName string, attachments *podAtta
 	return pod, nil
 }
 
+// nolint:gocyclo
 func constructBasePod(hnp *HumioNodePool, humioNodeName string, attachments *podAttachments) (*corev1.Pod, error) {
 	var pod corev1.Pod
 	mode := int32(420)
