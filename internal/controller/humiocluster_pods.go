@@ -181,6 +181,7 @@ func constructBasePod(hnp *HumioNodePool, humioNodeName string, attachments *pod
 					StartupProbe:    hnp.GetContainerStartupProbe(),
 					Resources:       hnp.GetResources(),
 					SecurityContext: hnp.GetContainerSecurityContext(),
+					Lifecycle:       hnp.GetContainerLifecycle(),
 				},
 			},
 			Volumes: []corev1.Volume{

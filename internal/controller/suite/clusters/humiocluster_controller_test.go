@@ -5457,6 +5457,112 @@ var _ = Describe("HumioCluster Controller", func() {
 		})
 	})
 
+	Context("Humio Cluster with container lifecycle", Label("envtest", "dummy", "real"), func() {
+		It("Creating cluster without lifecycle and then adding preStop hook", func() {
+			key := types.NamespacedName{
+				Name:      "humiocluster-lifecycle",
+				Namespace: testProcessNamespace,
+			}
+			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
+			toCreate.Spec.ContainerLifecycle = nil
+
+			suite.UsingClusterBy(key.Name, "Creating the cluster successfully")
+			ctx := context.Background()
+			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
+			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
+
+			suite.UsingClusterBy(key.Name, "Confirming the humio container has no lifecycle set")
+			clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
+			for _, pod := range clusterPods {
+				for _, container := range pod.Spec.Containers {
+					if container.Name == controller.HumioContainerName {
+						Expect(container.Lifecycle).To(BeNil())
+					}
+				}
+			}
+
+			suite.UsingClusterBy(key.Name, "Adding a preStop lifecycle hook")
+			var updatedHumioCluster humiov1alpha1.HumioCluster
+			Eventually(func() error {
+				err := k8sClient.Get(ctx, key, &updatedHumioCluster)
+				if err != nil {
+					return err
+				}
+
+				updatedHumioCluster.Spec.ContainerLifecycle = &corev1.Lifecycle{
+					PreStop: &corev1.LifecycleHandler{
+						Exec: &corev1.ExecAction{
+							Command: []string{"/bin/sh", "-c", "sleep 15"},
+						},
+					},
+				}
+
+				return k8sClient.Update(ctx, &updatedHumioCluster)
+			}, testTimeout, suite.TestInterval).Should(Succeed())
+
+			suite.UsingClusterBy(key.Name, "Confirming the humio container has the preStop lifecycle hook")
+			Eventually(func() []string {
+				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
+				for _, pod := range clusterPods {
+					for _, container := range pod.Spec.Containers {
+						if container.Name == controller.HumioContainerName && container.Lifecycle != nil && container.Lifecycle.PreStop != nil && container.Lifecycle.PreStop.Exec != nil {
+							return container.Lifecycle.PreStop.Exec.Command
+						}
+					}
+				}
+				return nil
+			}, testTimeout, suite.TestInterval).Should(Equal([]string{"/bin/sh", "-c", "sleep 15"}))
+		})
+	})
+
+	Context("Humio Cluster with container lifecycle per node pool", Label("envtest", "dummy", "real"), func() {
+		It("Should correctly apply lifecycle to node pool pods", func() {
+			key := types.NamespacedName{
+				Name:      "humiocluster-np-lifecycle",
+				Namespace: testProcessNamespace,
+			}
+			toCreate := constructBasicMultiNodePoolHumioCluster(key, 1)
+			toCreate.Spec.NodePools[0].ContainerLifecycle = &corev1.Lifecycle{
+				PreStop: &corev1.LifecycleHandler{
+					Exec: &corev1.ExecAction{
+						Command: []string{"/bin/sh", "-c", "sleep 10"},
+					},
+				},
+			}
+
+			suite.UsingClusterBy(key.Name, "Creating the cluster successfully")
+			ctx := context.Background()
+			createAndBootstrapMultiNodePoolCluster(ctx, k8sClient, testHumioClient, toCreate)
+			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
+
+			suite.UsingClusterBy(key.Name, "Confirming node pool pods have the preStop lifecycle hook")
+			Eventually(func() []string {
+				clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(toCreate, &toCreate.Spec.NodePools[0]).GetPodLabels())
+				for _, pod := range clusterPods {
+					for _, container := range pod.Spec.Containers {
+						if container.Name == controller.HumioContainerName && container.Lifecycle != nil && container.Lifecycle.PreStop != nil && container.Lifecycle.PreStop.Exec != nil {
+							return container.Lifecycle.PreStop.Exec.Command
+						}
+					}
+				}
+				return nil
+			}, testTimeout, suite.TestInterval).Should(Equal([]string{"/bin/sh", "-c", "sleep 10"}))
+
+			suite.UsingClusterBy(key.Name, "Confirming main cluster pods do not have the lifecycle hook")
+			Consistently(func() bool {
+				mainClusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
+				for _, pod := range mainClusterPods {
+					for _, container := range pod.Spec.Containers {
+						if container.Name == controller.HumioContainerName && container.Lifecycle != nil {
+							return false
+						}
+					}
+				}
+				return true
+			}, 10*time.Second, suite.TestInterval).Should(BeTrue())
+		})
+	})
+
 	Context("Humio Cluster pod termination grace period", Label("envtest", "dummy", "real"), func() {
 		It("Should validate default configuration", func() {
 			key := types.NamespacedName{

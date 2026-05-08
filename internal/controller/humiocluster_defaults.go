@@ -161,6 +161,7 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			NodePoolFeatures:                            hc.Spec.NodePoolFeatures,
 			DependencyCheck:                             hc.Spec.DependencyCheck,
 			PodDisruptionBudget:                         hc.Spec.PodDisruptionBudget,
+			ContainerLifecycle:                          hc.Spec.ContainerLifecycle,
 		},
 		tls:                       hc.Spec.TLS,
 		idpCertificateSecretName:  hc.Spec.IdpCertificateSecretName,
@@ -249,6 +250,7 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			NodePoolFeatures:               hnp.NodePoolFeatures,
 			DependencyCheck:                hnp.DependencyCheck,
 			PodDisruptionBudget:            hnp.PodDisruptionBudget,
+			ContainerLifecycle:             hnp.ContainerLifecycle,
 		},
 		tls:                       hc.Spec.TLS,
 		idpCertificateSecretName:  hc.Spec.IdpCertificateSecretName,
@@ -857,6 +859,10 @@ func (hnp *HumioNodePool) GetTerminationGracePeriodSeconds() *int64 {
 		return helpers.Int64Ptr(300)
 	}
 	return hnp.humioNodeSpec.TerminationGracePeriodSeconds
+}
+
+func (hnp *HumioNodePool) GetContainerLifecycle() *corev1.Lifecycle {
+	return hnp.humioNodeSpec.ContainerLifecycle
 }
 
 func (hnp *HumioNodePool) GetIDPCertificateSecretName() string {

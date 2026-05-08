@@ -325,6 +325,11 @@ type HumioNodeSpec struct {
 	// If not specified, dependency checks are disabled (backwards compatible)
 	// +optional
 	DependencyCheck *DependencyCheckConfig `json:"dependencyCheck,omitempty"`
+
+	// ContainerLifecycle defines lifecycle actions for the main Humio container.
+	// This can be used to configure preStop hooks for graceful shutdown.
+	// +optional
+	ContainerLifecycle *corev1.Lifecycle `json:"containerLifecycle,omitempty"`
 }
 
 // HumioOperatorFeatureFlags contains feature flags applied to the Humio operator.
