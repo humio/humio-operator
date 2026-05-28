@@ -1783,8 +1783,12 @@ func (r *HumioClusterReconciler) ensureLicenseAndAdminToken(ctx context.Context,
 }
 
 func (r *HumioClusterReconciler) ensurePersonalAPITokenForAdminUser(ctx context.Context, client *humioapi.Client, req reconcile.Request, hc *humiov1alpha1.HumioCluster) error {
-	r.Log.Info("ensuring permission tokens")
-	return r.createPersonalAPIToken(ctx, client, req, hc, "admin")
+	username := "admin"
+	if v := EnvVarValue(mergeEnvVars(hc.Spec.CommonEnvironmentVariables, hc.Spec.EnvironmentVariables), "SINGLE_USER_USERNAME"); v != "" {
+		username = v
+	}
+	r.Log.Info("ensuring permission tokens", "username", username)
+	return r.createPersonalAPIToken(ctx, client, req, hc, username)
 }
 
 func (r *HumioClusterReconciler) ensureService(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
