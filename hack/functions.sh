@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-declare -r kindest_node_image_multiplatform_amd64_arm64=${E2E_KIND_K8S_VERSION:-kindest/node:v1.33.1@sha256:050072256b9a903bd914c0b2866828150cb229cea0efe5892e2b644d5dd3b34f}
-declare -r kind_version=0.30.0
+declare -r kindest_node_image_multiplatform_amd64_arm64=${E2E_KIND_K8S_VERSION:-kindest/node:v1.35.5@sha256:ce977ae6d65918d0b58a5f8b5e940429c2ce42fa3a5619ec2bbc60b949c0ac95}
+declare -r kind_version=0.32.0
 declare -r go_version=1.24.9
 declare -r helm_version=3.14.4
 declare -r kubectl_version=1.34.0
