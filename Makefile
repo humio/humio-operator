@@ -294,6 +294,16 @@ run-e2e-tests: manifests generate fmt vet setup-envtest ginkgo
 run-e2e-tests-local-kind: manifests generate fmt vet ## Run tests.
 	hack/run-e2e-using-kind.sh
 
+.PHONY: local-kind
+local-kind: manifests generate fmt vet ## Spin up a local kind cluster with operator deployed for interactive use.
+	hack/run-local-kind.sh
+
+.PHONY: local-kind-redeploy
+local-kind-redeploy: ## Rebuild and redeploy the operator into a running local kind cluster.
+	docker build -f Dockerfile.operator -t $${IMG:-controller:local} .
+	tmp/kind load docker-image $${IMG:-controller:local} --name kind
+	tmp/kubectl rollout restart deployment -n humio-operator-system -l app.kubernetes.io/name=humio-operator
+
 .PHONY: run-telemetry-tests
 run-telemetry-tests: manifests generate fmt vet setup-envtest ginkgo ## Run telemetry controller tests with envtest.
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path)" \

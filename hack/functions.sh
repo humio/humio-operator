@@ -89,6 +89,7 @@ install_kubectl() {
     [ $(uname -m) = aarch64 ] && curl -Lo $kubectl https://dl.k8s.io/release/v${kubectl_version}/bin/linux/arm64/kubectl
   fi
   chmod +x $kubectl
+  [ "$(uname -o)" = Darwin ] && xattr -cr $kubectl 2>/dev/null || true
   $kubectl version --client
 }
 
