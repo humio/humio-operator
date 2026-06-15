@@ -598,7 +598,7 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 			if err != nil {
 				return map[corev1.PodPhase]int{}
 			}
-			Expect(updatedClusterPods).To(HaveLen(cluster.Spec.NodePools[idx].NodeCount))
+			Expect(updatedClusterPods).To(HaveLen(cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount))
 
 			for _, pod := range updatedClusterPods {
 				phaseToCount[pod.Status.Phase] += 1
@@ -606,7 +606,7 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 
 			return phaseToCount
 
-		}, testTimeout, TestInterval).Should(HaveKeyWithValue(corev1.PodRunning, cluster.Spec.NodePools[idx].NodeCount))
+		}, testTimeout, TestInterval).Should(HaveKeyWithValue(corev1.PodRunning, cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount))
 	}
 }
 
@@ -690,7 +690,7 @@ func verifyNumClusterPods(ctx context.Context, k8sClient client.Client, key type
 			clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(cluster, &cluster.Spec.NodePools[idx]).GetPodLabels())
 			_ = MarkPodsAsRunningIfUsingEnvtest(ctx, k8sClient, clusterPods, key.Name)
 			return clusterPods
-		}, testTimeout, TestInterval).Should(HaveLen(pool.NodeCount))
+		}, testTimeout, TestInterval).Should(HaveLen(pool.HumioNodeSpec.NodeCount))
 	}
 }
 
@@ -767,7 +767,7 @@ func verifyNumPodsContainerStatusReady(ctx context.Context, k8sClient client.Cli
 				}
 			}
 			return numPodsReady
-		}, testTimeout, TestInterval).Should(BeIdenticalTo(cluster.Spec.NodePools[idx].NodeCount))
+		}, testTimeout, TestInterval).Should(BeIdenticalTo(cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount))
 	}
 }
 

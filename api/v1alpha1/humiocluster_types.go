@@ -339,6 +339,13 @@ type HumioOperatorFeatureFlags struct {
 	// Preview: this feature is in a preview state
 	// +kubebuilder:default=false
 	EnableDownscalingFeature bool `json:"enableDownscalingFeature,omitempty"`
+	// EnableIndependentHumioNodePools enables independent HumioNodePool resource creation for embedded node pools.
+	// This creates shadow HumioNodePool CRD resources that mirror embedded node pool specs,
+	// enabling advanced features like HPA autoscaling and individual node pool management.
+	// When disabled, the operator works as before without creating HumioNodePool resources.
+	// Default: false
+	// +kubebuilder:default=false
+	EnableIndependentHumioNodePools bool `json:"enableIndependentHumioNodePools,omitempty"`
 }
 
 // HumioNodePoolFeatures is used to toggle certain features that are specific instance of HumioNodeSpec. This means
@@ -392,6 +399,20 @@ type HumioNodePoolSpec struct {
 	// +kubebuilder:validation:MinLength:=1
 	// +kubebuilder:validation:Required
 	Name string `json:"name"`
+
+	// ClusterName is the name of the HumioCluster this node pool belongs to.
+	// Required for standalone HumioNodePool resources, optional for embedded node pools.
+	// +kubebuilder:validation:Optional
+	ClusterName string `json:"clusterName,omitempty"`
+
+	// Selector is used by HPA to identify which pods belong to this node pool.
+	// +kubebuilder:validation:Optional
+	Selector *metav1.LabelSelector `json:"selector,omitempty"`
+
+	// NodeCount is the top-level node count field used by the scale subresource.
+	// This is set by the controller for shadow HumioNodePool CRs.
+	// +kubebuilder:validation:Optional
+	NodeCount int32 `json:"nodeCount,omitempty"`
 
 	HumioNodeSpec `json:"spec,omitempty"`
 }
@@ -564,6 +585,12 @@ type HumioNodePoolStatus struct {
 	DesiredPodHash string `json:"desiredPodHash,omitempty"`
 	// DesiredBootstrapTokenHash holds a SHA256 of the value set in environment variable BOOTSTRAP_ROOT_TOKEN_HASHED
 	DesiredBootstrapTokenHash string `json:"desiredBootstrapTokenHash,omitempty"`
+	// CurrentReplicas is the actual number of nodes running in this node pool
+	CurrentReplicas int32 `json:"currentReplicas,omitempty"`
+	// DesiredReplicas is the target number of nodes for this node pool
+	DesiredReplicas int32 `json:"desiredReplicas,omitempty"`
+	// Selector is the label selector string for the scale subresource
+	Selector string `json:"selector,omitempty"`
 }
 
 // HumioClusterStatus defines the observed state of HumioCluster.
@@ -724,6 +751,35 @@ func (l HumioPodStatusList) Swap(i, j int) {
 	l[i], l[j] = l[j], l[i]
 }
 
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+// +kubebuilder:subresource:scale:specpath=.spec.nodeCount,statuspath=.status.currentReplicas,selectorpath=.status.selector
+// +kubebuilder:resource:path=humionodepools,scope=Namespaced
+// +kubebuilder:printcolumn:name="Cluster",type="string",JSONPath=".spec.clusterName",description="The cluster this node pool belongs to"
+// +kubebuilder:printcolumn:name="Pool",type="string",JSONPath=".spec.name",description="The name of the node pool"
+// +kubebuilder:printcolumn:name="Replicas",type="integer",JSONPath=".status.currentReplicas",description="Current replicas"
+// +kubebuilder:printcolumn:name="State",type="string",JSONPath=".status.state",description="The state of the node pool"
+
+// HumioNodePool is the Schema for the humionodepools API.
+// This resource represents an individual node pool within a HumioCluster and supports the scale subresource for HPA.
+type HumioNodePool struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	// +kubebuilder:validation:Required
+	Spec   HumioNodePoolSpec   `json:"spec"`
+	Status HumioNodePoolStatus `json:"status,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+
+// HumioNodePoolList contains a list of HumioNodePool.
+type HumioNodePoolList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []HumioNodePool `json:"items"`
+}
+
 func init() {
-	SchemeBuilder.Register(&HumioCluster{}, &HumioClusterList{})
+	SchemeBuilder.Register(&HumioCluster{}, &HumioClusterList{}, &HumioNodePool{}, &HumioNodePoolList{})
 }

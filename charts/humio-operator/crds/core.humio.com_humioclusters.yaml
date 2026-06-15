@@ -7542,6 +7542,15 @@ spec:
                       Default: false
                       Preview: this feature is in a preview state
                     type: boolean
+                  enableIndependentHumioNodePools:
+                    default: false
+                    description: |-
+                      EnableIndependentHumioNodePools enables independent HumioNodePool resource creation for embedded node pools.
+                      This creates shadow HumioNodePool CRD resources that mirror embedded node pool specs,
+                      enabling advanced features like HPA autoscaling and individual node pool management.
+                      When disabled, the operator works as before without creating HumioNodePool resources.
+                      Default: false
+                    type: boolean
                 type: object
               helperImage:
                 description: HelperImage is the desired helper container image, including
@@ -7794,12 +7803,70 @@ spec:
                   description: HumioNodePoolSpec is used to attach a name to an instance
                     of HumioNodeSpec
                   properties:
+                    clusterName:
+                      description: |-
+                        ClusterName is the name of the HumioCluster this node pool belongs to.
+                        Required for standalone HumioNodePool resources, optional for embedded node pools.
+                      type: string
                     name:
                       description: |-
                         Name holds a name for this specific group of cluster pods. This name is used when constructing pod names, so it
                         is useful to use a name that reflects what the pods are configured to do.
                       minLength: 1
                       type: string
+                    nodeCount:
+                      description: |-
+                        NodeCount is the top-level node count field used by the scale subresource.
+                        This is set by the controller for shadow HumioNodePool CRs.
+                      format: int32
+                      type: integer
+                    selector:
+                      description: Selector is used by HPA to identify which pods
+                        belong to this node pool.
+                      properties:
+                        matchExpressions:
+                          description: matchExpressions is a list of label selector
+                            requirements. The requirements are ANDed.
+                          items:
+                            description: |-
+                              A label selector requirement is a selector that contains values, a key, and an operator that
+                              relates the key and values.
+                            properties:
+                              key:
+                                description: key is the label key that the selector
+                                  applies to.
+                                type: string
+                              operator:
+                                description: |-
+                                  operator represents a key's relationship to a set of values.
+                                  Valid operators are In, NotIn, Exists and DoesNotExist.
+                                type: string
+                              values:
+                                description: |-
+                                  values is an array of string values. If the operator is In or NotIn,
+                                  the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                  the values array must be empty. This array is replaced during a strategic
+                                  merge patch.
+                                items:
+                                  type: string
+                                type: array
+                                x-kubernetes-list-type: atomic
+                            required:
+                            - key
+                            - operator
+                            type: object
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        matchLabels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                            map is equivalent to an element of matchExpressions, whose key field is "key", the
+                            operator is "In", and the values array contains only "value". The requirements are ANDed.
+                          type: object
+                      type: object
+                      x-kubernetes-map-type: atomic
                     spec:
                       description: HumioNodeSpec contains a collection of various
                         configurations that are specific to a given group of LogScale
@@ -19713,6 +19780,11 @@ spec:
                 items:
                   description: HumioNodePoolStatus shows the status of each node pool
                   properties:
+                    currentReplicas:
+                      description: CurrentReplicas is the actual number of nodes running
+                        in this node pool
+                      format: int32
+                      type: integer
                     desiredBootstrapTokenHash:
                       description: DesiredBootstrapTokenHash holds a SHA256 of the
                         value set in environment variable BOOTSTRAP_ROOT_TOKEN_HASHED
@@ -19725,9 +19797,18 @@ spec:
                       description: DesiredPodRevision holds the desired pod revision
                         for pods of the given node pool.
                       type: integer
+                    desiredReplicas:
+                      description: DesiredReplicas is the target number of nodes for
+                        this node pool
+                      format: int32
+                      type: integer
                     name:
                       description: Name is the name of the node pool
                       minLength: 1
+                      type: string
+                    selector:
+                      description: Selector is the label selector string for the scale
+                        subresource
                       type: string
                     state:
                       description: State will be empty before the cluster is bootstrapped.

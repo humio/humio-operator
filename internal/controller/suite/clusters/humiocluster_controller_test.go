@@ -1368,7 +1368,7 @@ var _ = Describe("HumioCluster Controller", func() {
 
 			suite.UsingClusterBy(key.Name, "Confirming pod revision did not change for the other node pool")
 			nonUpdatedClusterPods, _ := kubernetes.ListPods(ctx, k8sClient, updatedHumioCluster.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(&updatedHumioCluster, &updatedHumioCluster.Spec.NodePools[0]).GetPodLabels())
-			Expect(nonUpdatedClusterPods).To(HaveLen(toCreate.Spec.NodePools[0].NodeCount))
+			Expect(nonUpdatedClusterPods).To(HaveLen(int(toCreate.Spec.NodePools[0].NodeCount)))
 			Expect(updatedHumioCluster.Spec.NodePools[0].Image).To(Equal(originalImage))
 			for _, pod := range nonUpdatedClusterPods {
 				humioIndex, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
@@ -1407,7 +1407,7 @@ var _ = Describe("HumioCluster Controller", func() {
 			Expect(controller.NewHumioNodeManagerFromHumioNodePool(&updatedHumioCluster, &updatedHumioCluster.Spec.NodePools[0]).GetDesiredPodRevision()).To(BeEquivalentTo(2))
 
 			updatedClusterPods, _ = kubernetes.ListPods(ctx, k8sClient, updatedHumioCluster.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(&updatedHumioCluster, &updatedHumioCluster.Spec.NodePools[0]).GetPodLabels())
-			Expect(updatedClusterPods).To(HaveLen(toCreate.Spec.NodePools[0].NodeCount))
+			Expect(updatedClusterPods).To(HaveLen(int(toCreate.Spec.NodePools[0].NodeCount)))
 			for _, pod := range updatedClusterPods {
 				humioIndex, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
 				Expect(pod.Spec.Containers[humioIndex].Image).To(BeIdenticalTo(updatedImage))
@@ -2251,7 +2251,7 @@ var _ = Describe("HumioCluster Controller", func() {
 			additionalNodePoolManager := controller.NewHumioNodeManagerFromHumioNodePool(&updatedHumioCluster, &updatedHumioCluster.Spec.NodePools[0])
 
 			nonUpdatedClusterPods, _ := kubernetes.ListPods(ctx, k8sClient, updatedHumioCluster.Namespace, additionalNodePoolManager.GetPodLabels())
-			Expect(nonUpdatedClusterPods).To(HaveLen(toCreate.Spec.NodePools[0].NodeCount))
+			Expect(nonUpdatedClusterPods).To(HaveLen(int(toCreate.Spec.NodePools[0].NodeCount)))
 			Expect(updatedHumioCluster.Spec.NodePools[0].EnvironmentVariables).To(Equal(toCreate.Spec.NodePools[0].EnvironmentVariables))
 			for _, pod := range nonUpdatedClusterPods {
 				Expect(pod.Annotations).To(HaveKeyWithValue(controller.PodRevisionAnnotation, "1"))

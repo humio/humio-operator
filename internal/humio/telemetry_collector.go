@@ -907,7 +907,7 @@ func (h *ClientConfig) discoverQueryCapableServices(hc *humiov1alpha1.HumioClust
 	// Check each node pool to see if it's query-capable
 	for _, nodePool := range hc.Spec.NodePools {
 		// Skip node pools with no nodes
-		if nodePool.NodeCount == 0 {
+		if nodePool.HumioNodeSpec.NodeCount == 0 {
 			ctrl.Log.V(1).Info("Skipping node pool with zero nodes",
 				"nodePool", nodePool.Name)
 			continue
