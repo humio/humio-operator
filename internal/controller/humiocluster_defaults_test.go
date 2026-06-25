@@ -26,8 +26,10 @@ import (
 	"github.com/humio/humio-operator/internal/kubernetes"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/utils/ptr"
 )
 
 var _ = Describe("HumioCluster Defaults", func() {
@@ -1285,3 +1287,43 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		})
 	})
 })
+
+func TestGetNodeCount_NilPointer(t *testing.T) {
+	tests := []struct {
+		name     string
+		spec     humiov1alpha1.HumioNodeSpec
+		expected int
+	}{
+		{
+			name:     "explicit value",
+			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(5))},
+			expected: 5,
+		},
+		{
+			name:     "explicit zero",
+			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(0))},
+			expected: 0,
+		},
+		{
+			name:     "nil default",
+			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: nil},
+			expected: 2,
+		},
+		{
+			name: "nil with autoscaling min",
+			spec: humiov1alpha1.HumioNodeSpec{
+				NodeCount:   nil,
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
+			},
+			expected: 3,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{humioNodeSpec: tt.spec}
+			result := hnp.GetNodeCount()
+			assert.Equal(t, tt.expected, result)
+		})
+	}
+}

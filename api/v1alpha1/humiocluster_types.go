@@ -158,8 +158,13 @@ type HumioNodeSpec struct {
 	ImageSource *HumioImageSource `json:"imageSource,omitempty"`
 
 	// NodeCount is the desired number of humio cluster nodes
-	// +kubebuilder:default=0
-	NodeCount int `json:"nodeCount,omitempty"`
+	NodeCount *int32 `json:"nodeCount,omitempty"`
+
+	// Autoscaling defines bounds for HPA-driven scaling.
+	// When configured with EnableIndependentHumioNodePools, allows external autoscalers
+	// (HPA, KEDA) to manage replica counts within specified bounds.
+	// +optional
+	Autoscaling *AutoscalingSpec `json:"autoscaling,omitempty"`
 
 	// DataVolumePersistentVolumeClaimSpecTemplate is the PersistentVolumeClaimSpec that will be used with for the humio data volume. This conflicts with DataVolumeSource.
 	DataVolumePersistentVolumeClaimSpecTemplate corev1.PersistentVolumeClaimSpec `json:"dataVolumePersistentVolumeClaimSpecTemplate,omitempty"`
@@ -412,7 +417,8 @@ type HumioNodePoolSpec struct {
 	// NodeCount is the top-level node count field used by the scale subresource.
 	// This is set by the controller for shadow HumioNodePool CRs.
 	// +kubebuilder:validation:Optional
-	NodeCount int32 `json:"nodeCount,omitempty"`
+	// +kubebuilder:validation:Minimum=0
+	NodeCount int32 `json:"nodeCount"`
 
 	HumioNodeSpec `json:"spec,omitempty"`
 }
@@ -530,6 +536,19 @@ type HumioImageSource struct {
 
 // HumioPersistentVolumeReclaimType is the type of reclaim which will occur on a persistent volume
 type HumioPersistentVolumeReclaimType string
+
+// AutoscalingSpec defines bounds for HPA-driven scaling.
+type AutoscalingSpec struct {
+	// MinReplicas is the lower bound for autoscaling. Must be >= 1.
+	// +kubebuilder:validation:Minimum=1
+	// +optional
+	MinReplicas *int32 `json:"minReplicas,omitempty"`
+
+	// MaxReplicas is the upper bound for autoscaling. Must be >= 1.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Required
+	MaxReplicas int32 `json:"maxReplicas"`
+}
 
 // HumioPersistentVolumeClaimPolicy contains the policy for handling persistent volumes
 type HumioPersistentVolumeClaimPolicy struct {

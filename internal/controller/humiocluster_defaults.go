@@ -88,9 +88,16 @@ type HumioNodePool struct {
 	desiredPodRevision        int
 	desiredPodHash            string
 	desiredBootstrapTokenHash string
-	desiredReplicas           int32
 	podDisruptionBudget       *humiov1alpha1.HumioPodDisruptionBudgetSpec
 	managedFieldsTracker      corev1.Pod
+	statusDesiredReplicas     int32
+}
+
+func nodePoolImage(poolImage, clusterImage string) string {
+	if poolImage != "" {
+		return poolImage
+	}
+	return clusterImage
 }
 
 func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioNodePool {
@@ -121,8 +128,9 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 		esHostnameSource:    hc.Spec.ESHostnameSource,
 		podDisruptionBudget: hc.Spec.PodDisruptionBudget,
 		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
-			Image:     hc.Spec.Image,
-			NodeCount: hc.Spec.NodeCount,
+			Image:       hc.Spec.Image,
+			NodeCount:   hc.Spec.NodeCount,
+			Autoscaling: hc.Spec.Autoscaling,
 			DataVolumePersistentVolumeClaimSpecTemplate: hc.Spec.DataVolumePersistentVolumeClaimSpecTemplate,
 			DataVolumePersistentVolumeClaimPolicy:       hc.Spec.DataVolumePersistentVolumeClaimPolicy,
 			DataVolumeSource:                            hc.Spec.DataVolumeSource,
@@ -181,7 +189,7 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 		desiredPodRevision:        desiredPodRevision,
 		desiredPodHash:            desiredPodHash,
 		desiredBootstrapTokenHash: desiredBootstrapTokenHash,
-		desiredReplicas:           desiredReplicas,
+		statusDesiredReplicas:     desiredReplicas,
 	}
 }
 
@@ -204,11 +212,6 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 		}
 	}
 
-	nodePoolImage := hnp.Image
-	if nodePoolImage == "" {
-		nodePoolImage = hc.Spec.Image
-	}
-
 	return &HumioNodePool{
 		namespace:           hc.Namespace,
 		clusterName:         hc.Name,
@@ -219,8 +222,9 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 		esHostnameSource:    hc.Spec.ESHostnameSource,
 		podDisruptionBudget: hc.Spec.PodDisruptionBudget,
 		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
-			Image:     nodePoolImage,
-			NodeCount: hnp.HumioNodeSpec.NodeCount,
+			Image:       nodePoolImage(hnp.Image, hc.Spec.Image),
+			NodeCount:   hnp.HumioNodeSpec.NodeCount,
+			Autoscaling: hnp.Autoscaling,
 			DataVolumePersistentVolumeClaimSpecTemplate: hnp.DataVolumePersistentVolumeClaimSpecTemplate,
 			DataVolumeSource:               hnp.DataVolumeSource,
 			DisableInitContainer:           hnp.DisableInitContainer,
@@ -278,7 +282,7 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 		desiredPodRevision:        desiredPodRevision,
 		desiredPodHash:            desiredPodHash,
 		desiredBootstrapTokenHash: desiredBootstrapTokenHash,
-		desiredReplicas:           desiredReplicas,
+		statusDesiredReplicas:     desiredReplicas,
 	}
 }
 
@@ -593,10 +597,7 @@ func (hnp *HumioNodePool) GetLabelsForSecret(secretName string) map[string]strin
 }
 
 func (hnp *HumioNodePool) GetNodeCount() int {
-	if hnp.desiredReplicas > 0 {
-		return int(hnp.desiredReplicas)
-	}
-	return hnp.humioNodeSpec.NodeCount
+	return int(resolveEffectiveNodeCount(hnp.humioNodeSpec.NodeCount, hnp.statusDesiredReplicas, hnp.humioNodeSpec.Autoscaling))
 }
 
 func (hnp *HumioNodePool) GetDataVolumePersistentVolumeClaimSpecTemplate(pvcName string) corev1.VolumeSource {

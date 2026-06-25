@@ -131,7 +131,7 @@ local_helm="/opt/homebrew/bin/helm"
 if [[ ! -x "$local_helm" ]]; then
   local_helm="$helm"
 fi
-$local_helm install humio-operator ./charts/humio-operator \
+$local_helm upgrade --install humio-operator ./charts/humio-operator \
   --namespace humio-operator-system \
   --create-namespace \
   --set operator.image.repository="$local_img_repo" \
@@ -150,6 +150,14 @@ sleep 10
 $kubectl get pods -n humio-operator-system
 $kubectl logs -n humio-operator-system -l app.kubernetes.io/name=humio-operator --tail=20 || true
 wait_for_pod_with_timeout -n humio-operator-system -l app.kubernetes.io/name=humio-operator
+
+# --- Pre-apply hook: create secrets needed by the sample CR ---
+if [[ -n "${HUMIO_LICENSE:-}" ]]; then
+  echo "==> Creating license secret from HUMIO_LICENSE env var"
+  $kubectl create secret generic example-humiocluster-license \
+    --from-literal=data="$HUMIO_LICENSE" \
+    --dry-run=client -o yaml | $kubectl apply -f -
+fi
 
 # --- Apply sample (non-fatal per KD-4) ---
 echo "==> Applying sample: $sample_path"

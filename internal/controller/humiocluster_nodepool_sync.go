@@ -19,14 +19,18 @@ package controller
 import (
 	"context"
 	"fmt"
-	"math"
 	"reflect"
+	"strconv"
+	"sync"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/record"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -42,6 +46,13 @@ const (
 	annotationCluster   = "humio.com/cluster"
 )
 
+func nodeCountOrDefault(nc *int32, autoscaling *humiov1alpha1.AutoscalingSpec) int32 {
+	if nc == nil {
+		return effectiveMinReplicas(autoscaling)
+	}
+	return *nc
+}
+
 func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
 	if hc.DeletionTimestamp != nil {
 		return nil
@@ -51,9 +62,26 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 		return r.cleanupAllShadowNodePools(ctx, hc)
 	}
 
-	if hc.Spec.NodeCount > 0 {
+	if hc.Spec.NodeCount == nil || *hc.Spec.NodeCount > 0 {
 		if err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeSpec); err != nil {
 			return fmt.Errorf("failed to ensure main node pool shadow resource: %w", err)
+		}
+		// Forward-sync main pool
+		shadow := &humiov1alpha1.HumioNodePool{}
+		shadowKey := types.NamespacedName{Name: shadowNodePoolResourceName(hc.Name, mainNodePoolName), Namespace: hc.Namespace}
+		if err := r.Get(ctx, shadowKey, shadow); err != nil {
+			return err
+		}
+		if err := forwardSyncNodeCount(ctx, r.Client, shadow, hc.Spec.NodeCount); err != nil {
+			return err
+		}
+		if err := forwardSyncAutoscaling(ctx, r.Client, shadow, hc.Spec.Autoscaling); err != nil {
+			return err
+		}
+
+		// Reverse-sync main pool
+		if err := reverseSyncWithStalenessTracking(ctx, r.Client, hc, mainNodePoolName, r.stalenessCounters, r.Recorder); err != nil {
+			r.Log.Error(err, "reverse-sync failed for main pool, continuing reconcile", "pool", mainNodePoolName)
 		}
 	}
 
@@ -61,9 +89,26 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 		if err := r.ensureShadowNodePool(ctx, hc, nodePoolSpec.Name, nodePoolSpec.HumioNodeSpec); err != nil {
 			return fmt.Errorf("failed to ensure shadow resource for node pool %s: %w", nodePoolSpec.Name, err)
 		}
+		// Forward-sync node pool
+		shadow := &humiov1alpha1.HumioNodePool{}
+		shadowKey := types.NamespacedName{Name: shadowNodePoolResourceName(hc.Name, nodePoolSpec.Name), Namespace: hc.Namespace}
+		if err := r.Get(ctx, shadowKey, shadow); err != nil {
+			return err
+		}
+		if err := forwardSyncNodeCount(ctx, r.Client, shadow, nodePoolSpec.HumioNodeSpec.NodeCount); err != nil {
+			return err
+		}
+		if err := forwardSyncAutoscaling(ctx, r.Client, shadow, nodePoolSpec.Autoscaling); err != nil {
+			return err
+		}
+
+		// Reverse-sync node pool
+		if err := reverseSyncWithStalenessTracking(ctx, r.Client, hc, nodePoolSpec.Name, r.stalenessCounters, r.Recorder); err != nil {
+			r.Log.Error(err, "reverse-sync failed, continuing reconcile", "pool", nodePoolSpec.Name)
+		}
 	}
 
-	return r.cleanupOrphanedShadowNodePools(ctx, hc)
+	return r.cleanupOrphanedShadowNodePools(ctx, hc, r.stalenessCounters)
 }
 
 func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *humiov1alpha1.HumioCluster, poolName string, nodeSpec humiov1alpha1.HumioNodeSpec) error {
@@ -88,7 +133,7 @@ func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *h
 			Name:          poolName,
 			ClusterName:   hc.Name,
 			Selector:      selector,
-			NodeCount:     int32(min(nodeSpec.NodeCount, math.MaxInt32)), // #nosec G115 -- bounded by min
+			NodeCount:     nodeCountOrDefault(nodeSpec.NodeCount, nodeSpec.Autoscaling),
 			HumioNodeSpec: nodeSpec,
 		},
 	}
@@ -105,21 +150,20 @@ func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *h
 		if err := r.Create(ctx, desired); err != nil {
 			return err
 		}
-		if err := r.ensureDesiredReplicasInClusterStatus(ctx, hc, resourceName, desired.Spec.NodeCount); err != nil {
-			return fmt.Errorf("failed to set desired replicas for shadow %s: %w", resourceName, err)
-		}
-		return r.patchShadowNodePoolStatus(ctx, hc.Name, poolName, resourceName, hc.Namespace, selector)
+		return r.patchShadowNodePoolStatus(ctx, hc.Name, resourceName, hc.Namespace, selector)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to get shadow HumioNodePool %s: %w", resourceName, err)
 	}
 
+	// Check for foreign resource collision
 	if !isOwnedBy(existing, hc) {
 		r.Log.Info("WARN: foreign HumioNodePool resource exists with same name, skipping shadow creation",
 			"name", resourceName, "component", "shadow-node-pool-sync")
 		return nil
 	}
 
+	// Check for unexpected finalizers on shadow CR
 	if len(existing.Finalizers) > 0 {
 		r.Log.Info("WARN: shadow HumioNodePool has unexpected finalizers",
 			"name", resourceName,
@@ -127,15 +171,13 @@ func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *h
 			"finalizers", existing.Finalizers)
 	}
 
-	if err := r.ensureDesiredReplicasInClusterStatus(ctx, hc, resourceName, desired.Spec.NodeCount); err != nil {
-		return fmt.Errorf("failed to set desired replicas for shadow %s: %w", resourceName, err)
+	// Preserve HPA-managed nodeCount when parent has nil
+	if nodeSpec.NodeCount == nil {
+		// HPA-managed mode: preserve existing shadow nodeCount
+		desired.Spec.NodeCount = existing.Spec.NodeCount
 	}
 
-	specChanged := !reflect.DeepEqual(existing.Spec, desired.Spec)
-	annotationsChanged := !reflect.DeepEqual(existing.Annotations, desired.Annotations)
-	labelsChanged := !reflect.DeepEqual(existing.Labels, desired.Labels)
-
-	if specChanged || annotationsChanged || labelsChanged {
+	if !reflect.DeepEqual(existing.Spec, desired.Spec) {
 		r.Log.Info("updating shadow HumioNodePool resource", "name", resourceName, "clusterName", hc.Name, "component", "shadow-node-pool-sync")
 		existing.Spec = desired.Spec
 		existing.Labels = desired.Labels
@@ -145,7 +187,7 @@ func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *h
 		}
 	}
 
-	return r.patchShadowNodePoolStatus(ctx, hc.Name, poolName, resourceName, hc.Namespace, selector)
+	return r.patchShadowNodePoolStatus(ctx, hc.Name, resourceName, hc.Namespace, selector)
 }
 
 func (r *HumioClusterReconciler) cleanupAllShadowNodePools(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
@@ -171,7 +213,7 @@ func (r *HumioClusterReconciler) cleanupAllShadowNodePools(ctx context.Context, 
 	return nil
 }
 
-func (r *HumioClusterReconciler) cleanupOrphanedShadowNodePools(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
+func (r *HumioClusterReconciler) cleanupOrphanedShadowNodePools(ctx context.Context, hc *humiov1alpha1.HumioCluster, counter *stalenessCounter) error {
 	nodePoolList := &humiov1alpha1.HumioNodePoolList{}
 	err := r.List(ctx, nodePoolList,
 		client.InNamespace(hc.Namespace),
@@ -182,7 +224,7 @@ func (r *HumioClusterReconciler) cleanupOrphanedShadowNodePools(ctx context.Cont
 	}
 
 	expectedNames := make(map[string]bool)
-	if hc.Spec.NodeCount > 0 {
+	if hc.Spec.NodeCount == nil || *hc.Spec.NodeCount > 0 {
 		expectedNames[shadowNodePoolResourceName(hc.Name, mainNodePoolName)] = true
 	}
 	for _, np := range hc.Spec.NodePools {
@@ -199,6 +241,14 @@ func (r *HumioClusterReconciler) cleanupOrphanedShadowNodePools(ctx context.Cont
 			if err := r.Delete(ctx, np); err != nil && !k8serrors.IsNotFound(err) {
 				return fmt.Errorf("failed to delete orphaned shadow HumioNodePool %s: %w", np.Name, err)
 			}
+			// Cleanup staleness counter and metric
+			poolName := np.Spec.Name
+			if counter != nil {
+				counter.mu.Lock()
+				delete(counter.counts, poolName)
+				counter.mu.Unlock()
+			}
+			ShadowStaleness.DeleteLabelValues(poolName)
 		}
 	}
 
@@ -221,18 +271,21 @@ func isOwnedBy(resource *humiov1alpha1.HumioNodePool, owner *humiov1alpha1.Humio
 	return false
 }
 
-func (r *HumioClusterReconciler) patchShadowNodePoolStatus(ctx context.Context, clusterName, poolName, resourceName, namespace string, selector *metav1.LabelSelector) error {
+func (r *HumioClusterReconciler) patchShadowNodePoolStatus(ctx context.Context, clusterName, resourceName, namespace string, selector *metav1.LabelSelector) error {
+	// Retrieve the shadow node pool
 	nodePool := &humiov1alpha1.HumioNodePool{}
 	if err := r.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, nodePool); err != nil {
 		return fmt.Errorf("failed to get shadow HumioNodePool %s: %w", resourceName, err)
 	}
 
+	// List pods matching the selector
 	podList := &corev1.PodList{}
 	if err := r.List(ctx, podList, client.InNamespace(namespace), client.MatchingLabels(selector.MatchLabels)); err != nil {
 		r.Log.Error(err, "failed to list pods for node pool", "nodePool", resourceName, "clusterName", clusterName, "component", "shadow-node-pool-sync")
 		return nil
 	}
 
+	// Count ready pods
 	readyCount := int32(0)
 	for _, pod := range podList.Items {
 		for _, condition := range pod.Status.Conditions {
@@ -243,22 +296,22 @@ func (r *HumioClusterReconciler) patchShadowNodePoolStatus(ctx context.Context, 
 		}
 	}
 
-	// Look up pool state from parent HumioCluster status
-	state := ""
+	// Convert selector to string format
+	selectorString := labels.Set(selector.MatchLabels).String()
+
+	// Look up state from parent cluster status
 	hc := &humiov1alpha1.HumioCluster{}
 	if err := r.Get(ctx, types.NamespacedName{Name: clusterName, Namespace: namespace}, hc); err == nil {
-		for _, ps := range hc.Status.NodePoolStatus {
-			if ps.Name == resourceName {
-				state = ps.State
+		for _, poolStatus := range hc.Status.NodePoolStatus {
+			if poolStatus.Name == resourceName {
+				nodePool.Status.State = poolStatus.State
 				break
 			}
 		}
 	}
 
-	selectorString := labels.Set(selector.MatchLabels).String()
-
-	nodePool.Status.Name = poolName
-	nodePool.Status.State = state
+	// Patch status
+	nodePool.Status.Name = nodePool.Spec.Name
 	nodePool.Status.CurrentReplicas = readyCount
 	nodePool.Status.Selector = selectorString
 
@@ -269,33 +322,126 @@ func (r *HumioClusterReconciler) patchShadowNodePoolStatus(ctx context.Context, 
 	return nil
 }
 
-func (r *HumioClusterReconciler) ensureDesiredReplicasInClusterStatus(ctx context.Context, hc *humiov1alpha1.HumioCluster, resourceName string, desiredReplicas int32) error {
-	found := false
-	for idx := range hc.Status.NodePoolStatus {
-		if hc.Status.NodePoolStatus[idx].Name == resourceName {
-			if hc.Status.NodePoolStatus[idx].DesiredReplicas == desiredReplicas {
-				return nil
-			}
-			hc.Status.NodePoolStatus[idx].DesiredReplicas = desiredReplicas
-			found = true
+// forwardSyncNodeCount conditionally overwrites shadow spec.nodeCount.
+// Only updates when parent nodeCount is non-nil (explicit override).
+// When parent nodeCount is nil, preserves the shadow's current value (HPA-managed).
+func forwardSyncNodeCount(ctx context.Context, c client.Client, shadow *humiov1alpha1.HumioNodePool, parentNodeCount *int32) error {
+	start := time.Now()
+	defer func() {
+		ReconcileDurationSeconds.WithLabelValues("HumioCluster", shadow.Name).Observe(time.Since(start).Seconds())
+	}()
+
+	if !isExplicitOverride(parentNodeCount) {
+		return nil
+	}
+	shadow.Spec.NodeCount = *parentNodeCount
+	if err := c.Update(ctx, shadow); err != nil {
+		return fmt.Errorf("forward-sync nodeCount failed for pool %s: %w", shadow.Name, err)
+	}
+	return nil
+}
+
+// forwardSyncAutoscaling mirrors parent autoscaling spec to shadow.
+// Clears stale autoscaling when parent has none.
+func forwardSyncAutoscaling(ctx context.Context, c client.Client, shadow *humiov1alpha1.HumioNodePool, parentAutoscaling *humiov1alpha1.AutoscalingSpec) error {
+	if reflect.DeepEqual(shadow.Spec.Autoscaling, parentAutoscaling) {
+		return nil
+	}
+	shadow.Spec.Autoscaling = parentAutoscaling
+	if err := c.Update(ctx, shadow); err != nil {
+		return fmt.Errorf("forward-sync autoscaling failed for pool %s: %w", shadow.Name, err)
+	}
+	return nil
+}
+
+// reverseSyncNodeCount reads shadow nodeCount, clamps to bounds, updates cluster status.
+// If clamping occurred, corrects the shadow spec.nodeCount.
+func reverseSyncNodeCount(ctx context.Context, c client.Client, cluster *humiov1alpha1.HumioCluster, shadow *humiov1alpha1.HumioNodePool, poolName string) error {
+	desired := shadow.Spec.NodeCount
+
+	// Skip clamping entirely when autoscaling is not configured
+	clamped := desired
+	if shadow.Spec.Autoscaling != nil {
+		min := effectiveMinReplicas(shadow.Spec.Autoscaling)
+		max := effectiveMaxReplicas(shadow.Spec.Autoscaling, min)
+		clamped = clampReplicas(desired, min, max)
+	}
+
+	clampedStr := strconv.FormatBool(clamped != desired)
+
+	NodeCountUpdates.WithLabelValues(poolName, "hpa", clampedStr).Inc()
+
+	statusUpdated := false
+	for i := range cluster.Status.NodePoolStatus {
+		if cluster.Status.NodePoolStatus[i].Name == shadow.Name {
+			cluster.Status.NodePoolStatus[i].DesiredReplicas = clamped
+			statusUpdated = true
 			break
 		}
 	}
 
-	if !found {
-		hc.Status.NodePoolStatus = append(hc.Status.NodePoolStatus, humiov1alpha1.HumioNodePoolStatus{
-			Name:            resourceName,
-			DesiredReplicas: desiredReplicas,
-		})
+	if !statusUpdated {
+		return fmt.Errorf("reverse-sync update cluster status failed: pool %s not found in status", shadow.Name)
 	}
 
-	if err := r.Status().Update(ctx, hc); err != nil {
-		return fmt.Errorf("failed to update HumioCluster status with desired replicas for pool %s: %w", resourceName, err)
+	if err := c.Status().Update(ctx, cluster); err != nil {
+		return fmt.Errorf("reverse-sync update cluster status failed for pool %s: %w", poolName, err)
 	}
-	r.Log.Info("set desired replicas in HumioCluster status",
-		"clusterName", hc.Name,
-		"nodePool", resourceName,
-		"desiredReplicas", desiredReplicas,
-		"component", "shadow-node-pool-sync")
+
+	if clamped != desired {
+		err := retry.RetryOnConflict(retry.DefaultBackoff, func() error {
+			// Re-fetch shadow to get latest resourceVersion
+			freshShadow := &humiov1alpha1.HumioNodePool{}
+			shadowKey := types.NamespacedName{Name: shadow.Name, Namespace: shadow.Namespace}
+			if err := c.Get(ctx, shadowKey, freshShadow); err != nil {
+				return err
+			}
+			freshShadow.Spec.NodeCount = clamped
+			return c.Update(ctx, freshShadow)
+		})
+		if err != nil {
+			return fmt.Errorf("reverse-sync clamp-and-correct failed for pool %s: %w", poolName, err)
+		}
+	}
+
 	return nil
+}
+
+type stalenessCounter struct {
+	mu     sync.RWMutex
+	counts map[string]int
+}
+
+const stalenessThreshold = 5
+
+// reverseSyncWithStalenessTracking wraps reverse-sync with staleness tracking.
+// On shadow read failure, increments counter. On success, resets counter and
+// delegates to reverseSyncNodeCount.
+func reverseSyncWithStalenessTracking(ctx context.Context, c client.Client, cluster *humiov1alpha1.HumioCluster, poolName string, counter *stalenessCounter, recorder record.EventRecorder) error {
+	shadow := &humiov1alpha1.HumioNodePool{}
+	shadowKey := types.NamespacedName{Name: shadowNodePoolResourceName(cluster.Name, poolName), Namespace: cluster.Namespace}
+
+	if err := c.Get(ctx, shadowKey, shadow); err != nil {
+		if k8serrors.IsNotFound(err) && counter != nil {
+			counter.mu.Lock()
+			counter.counts[poolName]++
+			count := counter.counts[poolName]
+			ShadowReadFailuresTotal.WithLabelValues(poolName, "not_found").Inc()
+			ShadowStaleness.WithLabelValues(poolName).Set(float64(count))
+			if count == stalenessThreshold && recorder != nil {
+				recorder.Event(cluster, "Warning", "ShadowReadStaleness", fmt.Sprintf("Shadow pool %s read failed %d consecutive times", poolName, count))
+			}
+			counter.mu.Unlock()
+		}
+		return err
+	}
+
+	if counter != nil {
+		counter.mu.Lock()
+		counter.counts[poolName] = 0
+		ShadowStaleness.WithLabelValues(poolName).Set(0)
+		counter.mu.Unlock()
+	}
+
+	return reverseSyncNodeCount(ctx, c, cluster, shadow, poolName)
 }

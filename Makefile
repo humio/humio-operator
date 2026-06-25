@@ -304,6 +304,10 @@ local-kind-redeploy: ## Rebuild and redeploy the operator into a running local k
 	tmp/kind load docker-image $${IMG:-controller:local} --name kind
 	tmp/kubectl rollout restart deployment -n humio-operator-system -l app.kubernetes.io/name=humio-operator
 
+.PHONY: local-kind-hpa
+local-kind-hpa: manifests generate fmt vet ## Spin up a local kind cluster with operator, metrics-server, and HPA configured.
+	SAMPLE=core_v1alpha1_humiocluster-hpa-kind-local.yaml hack/run-local-kind.sh && hack/setup-hpa.sh
+
 .PHONY: run-telemetry-tests
 run-telemetry-tests: manifests generate fmt vet setup-envtest ginkgo ## Run telemetry controller tests with envtest.
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path)" \

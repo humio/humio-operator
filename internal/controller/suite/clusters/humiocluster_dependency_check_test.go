@@ -29,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -50,7 +51,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			}
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.DependencyCheck = &humiov1alpha1.DependencyCheckConfig{
 				Enforcement:          "required",
 				TimeoutSeconds:       300,
@@ -64,7 +65,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 
 			suite.UsingClusterBy(key.Name, "Verifying init container has dependency check configuration")
 			clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-			Expect(clusterPods).To(HaveLen(toCreate.Spec.NodeCount))
+			Expect(clusterPods).To(HaveLen(int(*toCreate.Spec.NodeCount)))
 
 			pod := clusterPods[0]
 			initContainerIdx, err := kubernetes.GetInitContainerIndexByName(pod, controller.InitContainerName)
@@ -140,7 +141,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 
 			// Use a non-existent Kafka server to force failure
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			for i := range toCreate.Spec.EnvironmentVariables {
 				if toCreate.Spec.EnvironmentVariables[i].Name == "KAFKA_SERVERS" {
 					toCreate.Spec.EnvironmentVariables[i].Value = "non-existent-kafka-server:9092"
@@ -177,7 +178,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			}
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "S3_STORAGE_BUCKET",
@@ -259,7 +260,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			}
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "GCP_STORAGE_BUCKET",
@@ -325,7 +326,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			}
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "S3_STORAGE_BUCKET",
@@ -407,7 +408,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			}
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "S3_STORAGE_BUCKET",
@@ -440,7 +441,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			Eventually(func() int {
 				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
 				return len(clusterPods)
-			}, testTimeout, time.Second*2).Should(BeNumerically(">=", toCreate.Spec.NodeCount))
+			}, testTimeout, time.Second*2).Should(BeNumerically(">=", int(*toCreate.Spec.NodeCount)))
 
 			suite.UsingClusterBy(key.Name, "Verifying S3 check is excluded but Kafka is still present")
 
@@ -488,7 +489,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			waitForMockServerReady(ctx, k8sClient, mockServerKey, testTimeout)
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "S3_STORAGE_BUCKET",
@@ -568,7 +569,7 @@ var _ = Describe("HumioCluster Dependency Check", Label("real"), func() {
 			waitForMockServerReady(ctx, k8sClient, mockServerKey, testTimeout)
 
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.NodeCount = 1
+			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.EnvironmentVariables = append(toCreate.Spec.EnvironmentVariables,
 				corev1.EnvVar{
 					Name:  "GCP_STORAGE_BUCKET",
@@ -626,7 +627,7 @@ func verifyInitContainerBlocked(ctx context.Context, k8sC client.Client, key typ
 	Eventually(func() int {
 		clusterPods, _ = kubernetes.ListPods(ctx, k8sC, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
 		return len(clusterPods)
-	}, timeout, suite.TestInterval).Should(Equal(toCreate.Spec.NodeCount))
+	}, timeout, suite.TestInterval).Should(Equal(int(*toCreate.Spec.NodeCount)))
 
 	// Wait for the init container to appear in the pod status.
 	var pod corev1.Pod

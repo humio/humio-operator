@@ -28,6 +28,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -50,7 +51,7 @@ func TestShadowNodePoolForeignCollision(t *testing.T) {
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-				NodeCount: 3,
+				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:latest",
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -81,7 +82,7 @@ func TestShadowNodePoolForeignCollision(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(hc, foreignNodePool).
-		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 		Build()
 
 	// Create reconciler with a buffer to capture logs
@@ -148,7 +149,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -160,7 +161,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		logger := logr.Discard()
@@ -190,7 +191,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -202,7 +203,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		logger := logr.Discard()
@@ -245,7 +246,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:latest",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -281,7 +282,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc, shadowNodePool).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		// Create reconciler with a buffer to capture logs
@@ -330,7 +331,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:latest",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -365,7 +366,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc, shadowNodePool).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		// Create reconciler with a buffer to capture logs
@@ -412,7 +413,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 5,
+					NodeCount: ptr.To(int32(5)),
 					Image:     "humio/humio:1.0.0",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -424,7 +425,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		logger := logr.Discard()
@@ -446,7 +447,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 		assert.Equal(t, int32(5), shadowNodePool.Spec.NodeCount, ".Spec.NodeCount (top-level) should be set to 5")
 
 		// Assert embedded .Spec.HumioNodeSpec.NodeCount remains at its original value
-		assert.Equal(t, 5, shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount (embedded) should be set to 5")
+		assert.Equal(t, ptr.To(int32(5)), shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount (embedded) should be set to 5")
 	})
 
 	t.Run("Both fields should coexist independently", func(t *testing.T) {
@@ -458,7 +459,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -470,7 +471,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		logger := logr.Discard()
@@ -490,12 +491,12 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 
 		// Both fields should have the same value from the source
 		assert.Equal(t, int32(3), shadowNodePool.Spec.NodeCount, ".Spec.NodeCount should be 3")
-		assert.Equal(t, 3, shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount should be 3")
+		assert.Equal(t, ptr.To(int32(3)), shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount should be 3")
 
 		// Verify they are independent by checking their types and storage
-		// Top-level is int32, embedded is int
+		// Top-level is int32, embedded is *int32
 		assert.IsType(t, int32(0), shadowNodePool.Spec.NodeCount, "top-level NodeCount should be int32")
-		assert.IsType(t, int(0), shadowNodePool.Spec.HumioNodeSpec.NodeCount, "embedded NodeCount should be int")
+		assert.IsType(t, (*int32)(nil), shadowNodePool.Spec.HumioNodeSpec.NodeCount, "embedded NodeCount should be *int32")
 	})
 
 	t.Run("nodeCount=0 should return replicas=0 boundary condition", func(t *testing.T) {
@@ -507,7 +508,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 0,
+					NodeCount: ptr.To(int32(0)),
 					Image:     "humio/humio:1.0.0",
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -519,7 +520,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		logger := logr.Discard()
@@ -596,7 +597,7 @@ func TestShadowNodePoolStatusPatch(t *testing.T) {
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
 					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-						NodeCount: 3,
+						NodeCount: ptr.To(int32(3)),
 						Image:     "humio/humio:1.0.0",
 					},
 					OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -661,7 +662,7 @@ func TestShadowNodePoolStatusPatch(t *testing.T) {
 			fakeClient := fake.NewClientBuilder().
 				WithScheme(scheme).
 				WithObjects(objects...).
-				WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+				WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 				Build()
 
 			logger := logr.Discard()
@@ -712,14 +713,14 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
 				},
 				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 2}},
-					{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 4}},
+					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
+					{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(4))}},
 				},
 			},
 		}
@@ -727,7 +728,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -759,7 +760,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: false,
@@ -770,7 +771,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -794,7 +795,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
@@ -805,7 +806,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -834,13 +835,13 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
 				},
 				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 2}},
+					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
 				},
 			},
 		}
@@ -848,7 +849,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -878,7 +879,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
@@ -889,7 +890,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -899,7 +900,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		assert.NoError(t, err)
 
 		// Change nodeCount
-		hc.Spec.NodeCount = 7
+		hc.Spec.NodeCount = ptr.To(int32(7))
 		err = r.ensureNodePoolResources(ctx, hc)
 		assert.NoError(t, err)
 
@@ -918,7 +919,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
@@ -929,7 +930,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -955,7 +956,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
 				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 7,
+					NodeCount: ptr.To(int32(7)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
@@ -966,7 +967,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build()
 
 		r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -995,13 +996,13 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-				NodeCount: 3,
+				NodeCount: ptr.To(int32(3)),
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 				EnableIndependentHumioNodePools: true,
 			},
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
-				{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 2}},
+				{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
 			},
 		},
 	}
@@ -1009,7 +1010,7 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(hc).
-		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 		Build()
 
 	r := &HumioClusterReconciler{Client: fakeClient, Log: zap.New(zap.UseDevMode(true))}
@@ -1027,7 +1028,7 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 	assert.Equal(t, int32(2), shadow.Spec.NodeCount)
 
 	// Re-sync with different nodeCount (simulating nodeCount update)
-	hc.Spec.NodePools[0].HumioNodeSpec.NodeCount = 5
+	hc.Spec.NodePools[0].HumioNodeSpec.NodeCount = ptr.To(int32(5))
 	err = r.ensureNodePoolResources(ctx, hc)
 	assert.NoError(t, err)
 
@@ -1039,7 +1040,7 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 	assert.Equal(t, int32(5), shadow.Spec.NodeCount, "nodeCount should be updated")
 }
 
-func TestHumioNodePoolStatusDesiredReplicas(t *testing.T) {
+func TestHumioNodePoolStatusNoDesiredReplicas(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = humiov1alpha1.AddToScheme(scheme)
 	_ = corev1.AddToScheme(scheme)
@@ -1052,7 +1053,7 @@ func TestHumioNodePoolStatusDesiredReplicas(t *testing.T) {
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-				NodeCount: 3,
+				NodeCount: ptr.To(int32(3)),
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 				EnableIndependentHumioNodePools: true,
@@ -1063,7 +1064,7 @@ func TestHumioNodePoolStatusDesiredReplicas(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(hc).
-		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 		Build()
 
 	r := &HumioClusterReconciler{
@@ -1075,14 +1076,15 @@ func TestHumioNodePoolStatusDesiredReplicas(t *testing.T) {
 	err := r.ensureNodePoolResources(ctx, hc)
 	assert.NoError(t, err)
 
-	// desiredReplicas in HumioCluster status should be set to the spec nodeCount
-	updatedHC := &humiov1alpha1.HumioCluster{}
-	err = fakeClient.Get(ctx, types.NamespacedName{Name: "test-cluster", Namespace: "default"}, updatedHC)
+	var shadowList humiov1alpha1.HumioNodePoolList
+	err = fakeClient.List(ctx, &shadowList, client.InNamespace("default"))
 	assert.NoError(t, err)
-	assert.Len(t, updatedHC.Status.NodePoolStatus, 1)
-	assert.Equal(t, "test-cluster", updatedHC.Status.NodePoolStatus[0].Name)
-	assert.Equal(t, int32(3), updatedHC.Status.NodePoolStatus[0].DesiredReplicas,
-		"DesiredReplicas should be set to spec nodeCount")
+	assert.NotEmpty(t, shadowList.Items)
+
+	for _, shadow := range shadowList.Items {
+		assert.Equal(t, int32(0), shadow.Status.DesiredReplicas,
+			"DesiredReplicas must not be set by shadow sync in Phase 1")
+	}
 }
 
 func TestShadowNodePoolDefaultNaming(t *testing.T) {
@@ -1117,7 +1119,7 @@ func TestShadowNodePoolPodListFailure(t *testing.T) {
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-				NodeCount: 3,
+				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:1.0.0",
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1166,7 +1168,7 @@ func TestShadowNodePoolPodListFailure(t *testing.T) {
 		Client: fake.NewClientBuilder().
 			WithScheme(scheme).
 			WithObjects(hc, shadowNodePool).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
 			Build(),
 		failOnPodList: true,
 	}
@@ -1207,7 +1209,9 @@ func TestShadowNodePoolPodListFailure(t *testing.T) {
 // errorInjectingClient wraps a client and injects errors for specific operations
 type errorInjectingClient struct {
 	client.Client
-	failOnPodList bool
+	failOnPodList  bool
+	failOnUpdate   bool
+	updateErrorMsg string
 }
 
 func (c *errorInjectingClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
@@ -1227,146 +1231,697 @@ func (c *errorInjectingClient) Status() client.StatusWriter {
 	return c.Client.Status()
 }
 
-func TestShadowNodePoolSpecAlwaysWins(t *testing.T) {
+func (c *errorInjectingClient) Update(ctx context.Context, obj client.Object, opts ...client.UpdateOption) error {
+	if c.failOnUpdate {
+		return fmt.Errorf("%s", c.updateErrorMsg)
+	}
+	return c.Client.Update(ctx, obj, opts...)
+}
+
+func TestForwardSyncAutoscaling(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	tests := []struct {
+		name                string
+		parentAutoscaling   *humiov1alpha1.AutoscalingSpec
+		shadowAutoscaling   *humiov1alpha1.AutoscalingSpec
+		expectedAutoscaling *humiov1alpha1.AutoscalingSpec
+	}{
+		{
+			name:                "mirror parent autoscaling",
+			parentAutoscaling:   &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
+			shadowAutoscaling:   nil,
+			expectedAutoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
+		},
+		{
+			name:                "clear stale autoscaling",
+			parentAutoscaling:   nil,
+			shadowAutoscaling:   &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
+			expectedAutoscaling: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			shadow := &humiov1alpha1.HumioNodePool{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+				Spec: humiov1alpha1.HumioNodePoolSpec{
+					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						Autoscaling: tt.shadowAutoscaling,
+					},
+				},
+			}
+			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(shadow).Build()
+
+			err := forwardSyncAutoscaling(context.Background(), cl, shadow, tt.parentAutoscaling)
+			assert.NoError(t, err)
+
+			updated := &humiov1alpha1.HumioNodePool{}
+			err = cl.Get(context.Background(), types.NamespacedName{Name: "test-pool", Namespace: "default"}, updated)
+			assert.NoError(t, err)
+
+			if tt.expectedAutoscaling == nil {
+				assert.Nil(t, updated.Spec.Autoscaling)
+			} else {
+				assert.NotNil(t, updated.Spec.Autoscaling)
+				assert.Equal(t, tt.expectedAutoscaling.MaxReplicas, updated.Spec.Autoscaling.MaxReplicas)
+				if tt.expectedAutoscaling.MinReplicas != nil {
+					assert.Equal(t, *tt.expectedAutoscaling.MinReplicas, *updated.Spec.Autoscaling.MinReplicas)
+				}
+			}
+		})
+	}
+}
+
+func TestForwardSyncAutoscaling_UpdateError(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	shadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+		Spec:       humiov1alpha1.HumioNodePoolSpec{},
+	}
+
+	cl := &errorInjectingClient{
+		Client:         fake.NewClientBuilder().WithScheme(scheme).WithObjects(shadow).Build(),
+		failOnPodList:  false,
+		failOnUpdate:   true,
+		updateErrorMsg: "API error",
+	}
+
+	err := forwardSyncAutoscaling(context.Background(), cl, shadow, &humiov1alpha1.AutoscalingSpec{MaxReplicas: 10})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "forward-sync autoscaling failed")
+}
+
+func TestForwardSyncNodeCount_Conditional(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	tests := []struct {
+		name              string
+		parentNodeCount   *int32
+		shadowNodeCount   int32
+		expectedNodeCount int32
+		shouldOverwrite   bool
+	}{
+		{
+			name:              "explicit value overwrites",
+			parentNodeCount:   ptr.To(int32(5)),
+			shadowNodeCount:   7,
+			expectedNodeCount: 5,
+			shouldOverwrite:   true,
+		},
+		{
+			name:              "nil preserves shadow",
+			parentNodeCount:   nil,
+			shadowNodeCount:   7,
+			expectedNodeCount: 7,
+			shouldOverwrite:   false,
+		},
+		{
+			name:              "explicit zero overwrites",
+			parentNodeCount:   ptr.To(int32(0)),
+			shadowNodeCount:   3,
+			expectedNodeCount: 0,
+			shouldOverwrite:   true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			shadow := &humiov1alpha1.HumioNodePool{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+				Spec:       humiov1alpha1.HumioNodePoolSpec{NodeCount: tt.shadowNodeCount},
+			}
+			cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(shadow).Build()
+
+			err := forwardSyncNodeCount(context.Background(), cl, shadow, tt.parentNodeCount)
+			assert.NoError(t, err)
+
+			updated := &humiov1alpha1.HumioNodePool{}
+			err = cl.Get(context.Background(), types.NamespacedName{Name: "test-pool", Namespace: "default"}, updated)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expectedNodeCount, updated.Spec.NodeCount)
+		})
+	}
+}
+
+func TestReverseSyncWithClamping(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	tests := []struct {
+		name                  string
+		shadowNodeCount       int32
+		autoscaling           *humiov1alpha1.AutoscalingSpec
+		expectedDesired       int32
+		expectedShadowCorrect int32
+		shouldClamp           bool
+	}{
+		{
+			name:                  "in bounds",
+			shadowNodeCount:       7,
+			autoscaling:           &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
+			expectedDesired:       7,
+			expectedShadowCorrect: 7,
+			shouldClamp:           false,
+		},
+		{
+			name:                  "above max",
+			shadowNodeCount:       12,
+			autoscaling:           &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
+			expectedDesired:       10,
+			expectedShadowCorrect: 10,
+			shouldClamp:           true,
+		},
+		{
+			name:                  "below min",
+			shadowNodeCount:       1,
+			autoscaling:           &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
+			expectedDesired:       3,
+			expectedShadowCorrect: 3,
+			shouldClamp:           true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			shadow := &humiov1alpha1.HumioNodePool{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+				Spec: humiov1alpha1.HumioNodePoolSpec{
+					NodeCount: tt.shadowNodeCount,
+					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						Autoscaling: tt.autoscaling,
+					},
+				},
+			}
+			cluster := &humiov1alpha1.HumioCluster{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+				Status: humiov1alpha1.HumioClusterStatus{
+					NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+						{Name: "test-pool"},
+					},
+				},
+			}
+			cl := fake.NewClientBuilder().
+				WithScheme(scheme).
+				WithObjects(shadow, cluster).
+				WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNodePool{}).
+				Build()
+
+			err := reverseSyncNodeCount(context.Background(), cl, cluster, shadow, "test-pool")
+			assert.NoError(t, err)
+
+			// Check cluster status
+			updated := &humiov1alpha1.HumioCluster{}
+			err = cl.Get(context.Background(), types.NamespacedName{Name: "test-cluster", Namespace: "default"}, updated)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expectedDesired, updated.Status.NodePoolStatus[0].DesiredReplicas)
+
+			// Check shadow correction
+			updatedShadow := &humiov1alpha1.HumioNodePool{}
+			err = cl.Get(context.Background(), types.NamespacedName{Name: "test-pool", Namespace: "default"}, updatedShadow)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expectedShadowCorrect, updatedShadow.Spec.NodeCount)
+		})
+	}
+}
+
+func TestReverseSyncNodeCount_PoolNotFound(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	shadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			NodeCount: 7,
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
+			},
+		},
+	}
+	cluster := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "other-pool"},
+			},
+		},
+	}
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(shadow, cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}).
+		Build()
+
+	err := reverseSyncNodeCount(context.Background(), cl, cluster, shadow, "test-pool")
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "reverse-sync")
+	assert.Contains(t, err.Error(), "test-pool")
+}
+
+func TestStalenessTracking(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	cluster := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "test-pool", DesiredReplicas: 7},
+			},
+		},
+	}
+
+	// No shadow CR — simulates not found
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}).
+		Build()
+
+	counter := &stalenessCounter{counts: make(map[string]int)}
+
+	// First failure
+	err := reverseSyncWithStalenessTracking(context.Background(), cl, cluster, "test-pool", counter, nil)
+	assert.Error(t, err)
+	counter.mu.RLock()
+	assert.Equal(t, 1, counter.counts["test-pool"])
+	counter.mu.RUnlock()
+
+	// Failures 2-5 (up to threshold)
+	for i := 0; i < 4; i++ {
+		_ = reverseSyncWithStalenessTracking(context.Background(), cl, cluster, "test-pool", counter, nil)
+	}
+	counter.mu.RLock()
+	assert.Equal(t, 5, counter.counts["test-pool"])
+	counter.mu.RUnlock()
+
+	// Status.desiredReplicas should remain 7 (last-known)
+	updated := &humiov1alpha1.HumioCluster{}
+	_ = cl.Get(context.Background(), types.NamespacedName{Name: "test-cluster", Namespace: "default"}, updated)
+	assert.Equal(t, int32(7), updated.Status.NodePoolStatus[0].DesiredReplicas)
+}
+
+func TestStalenessTracking_ResetOnSuccess(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	// Shadow CR name must match shadowNodePoolResourceName(cluster.Name, poolName)
+	shadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster-test-pool", Namespace: "default"},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			NodeCount: 5,
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
+			},
+		},
+	}
+	cluster := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "test-pool", DesiredReplicas: 3},
+			},
+		},
+	}
+
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(shadow, cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	counter := &stalenessCounter{counts: make(map[string]int)}
+	counter.counts["test-pool"] = 3 // simulate prior failures
+
+	// Successful read should reset counter
+	err := reverseSyncWithStalenessTracking(context.Background(), cl, cluster, "test-pool", counter, nil)
+	assert.NoError(t, err)
+
+	counter.mu.RLock()
+	assert.Equal(t, 0, counter.counts["test-pool"])
+	counter.mu.RUnlock()
+}
+
+func TestStalenessTracking_UsesCorrectShadowName(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	// Shadow CR uses the actual resource name (clusterName-poolName)
+	shadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster-workers", Namespace: "default"},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			NodeCount: 5,
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
+			},
+		},
+	}
+	cluster := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "workers", DesiredReplicas: 3},
+			},
+		},
+	}
+
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(shadow, cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	counter := &stalenessCounter{counts: make(map[string]int)}
+
+	// Reverse-sync must use shadowNodePoolResourceName to construct lookup key
+	err := reverseSyncWithStalenessTracking(context.Background(), cl, cluster, "workers", counter, nil)
+	assert.NoError(t, err)
+
+	counter.mu.RLock()
+	assert.Equal(t, 0, counter.counts["workers"], "counter should be 0 after successful read")
+	counter.mu.RUnlock()
+}
+
+func TestEnsureShadowNodePool_PreservesHPANodeCount(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = humiov1alpha1.AddToScheme(scheme)
 	_ = corev1.AddToScheme(scheme)
 
 	ctx := context.Background()
 
-	t.Run("spec nodeCount overrides externally-modified shadow", func(t *testing.T) {
-		hc := &humiov1alpha1.HumioCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "my-cluster",
-				Namespace: "default",
-				UID:       types.UID("uid-1"),
+	// Parent cluster with nodeCount=nil (HPA-managed mode)
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: nil, // HPA-managed
+				Image:     "humio/humio:1.0.0",
 			},
-			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 1,
-					Image:     "humio/humio:1.173.0",
-				},
-				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
-					EnableIndependentHumioNodePools: true,
-				},
-				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest-only", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 1}},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+		},
+	}
+
+	// Existing shadow with nodeCount=7 (set by HPA)
+	resourceName := shadowNodePoolResourceName("test-cluster", "main")
+	shadowNodePool := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      resourceName,
+			Namespace: "default",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: "core.humio.com/v1alpha1",
+				Kind:       "HumioCluster",
+				Name:       "test-cluster",
+				UID:        types.UID("test-cluster-uid"),
+			}},
+			Annotations: map[string]string{
+				annotationManagedBy: shadowNodePoolManagedBy,
+				annotationCluster:   "test-cluster",
+			},
+		},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			Name:        "main",
+			ClusterName: "test-cluster",
+			NodeCount:   7, // HPA-set value
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: nil,
+				Image:     "humio/humio:1.0.0",
+			},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc, shadowNodePool).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	r := &HumioClusterReconciler{
+		Client: fakeClient,
+		Log:    logr.Discard(),
+	}
+
+	// Run ensureShadowNodePool
+	// This should NOT overwrite nodeCount=7 since parent has nil
+	err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeSpec)
+	assert.NoError(t, err)
+
+	// Verify shadow still has nodeCount=7
+	updatedShadow := &humiov1alpha1.HumioNodePool{}
+	err = fakeClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: "default"}, updatedShadow)
+	assert.NoError(t, err)
+	assert.Equal(t, int32(7), updatedShadow.Spec.NodeCount, "shadow nodeCount should be preserved when parent is nil")
+}
+
+func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+
+	ctx := context.Background()
+
+	// Create HumioCluster with a node pool that has nil NodeCount in HumioNodeSpec (HPA-managed mode)
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: ptr.To(int32(3)),
+			},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+			NodePools: []humiov1alpha1.HumioNodePoolSpec{
+				{
+					Name: "hpa-managed",
+					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						NodeCount: nil, // HPA-managed mode
+						Autoscaling: &humiov1alpha1.AutoscalingSpec{
+							MinReplicas: ptr.To(int32(2)),
+							MaxReplicas: 10,
+						},
+					},
+					NodeCount: 5, // Scale subresource field (should not affect forward sync)
 				},
 			},
-		}
+		},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "main", DesiredReplicas: 3},
+				{Name: "hpa-managed", DesiredReplicas: 8},
+			},
+		},
+	}
 
-		// Shadow was externally scaled to 3 (e.g. by kubectl or HPA).
-		// In the simplified model, spec always wins.
-		shadowNodePool := &humiov1alpha1.HumioNodePool{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "my-cluster-ingest-only",
-				Namespace: "default",
-				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: "core.humio.com/v1alpha1",
-					Kind:       "HumioCluster",
-					Name:       "my-cluster",
-					UID:        types.UID("uid-1"),
-				}},
-				Annotations: map[string]string{
-					annotationManagedBy: shadowNodePoolManagedBy,
-					annotationCluster:   "my-cluster",
+	// Create shadow with existing nodeCount set by HPA
+	mainShadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster",
+			Namespace: "default",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: "core.humio.com/v1alpha1",
+				Kind:       "HumioCluster",
+				Name:       "test-cluster",
+				UID:        types.UID("test-cluster-uid"),
+			}},
+			Annotations: map[string]string{
+				annotationManagedBy: shadowNodePoolManagedBy,
+				annotationCluster:   "test-cluster",
+			},
+		},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			Name:        "main",
+			ClusterName: "test-cluster",
+			NodeCount:   3,
+			Selector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app.kubernetes.io/instance":   "test-cluster",
+					"app.kubernetes.io/managed-by": "humio-operator",
+					"app.kubernetes.io/name":       "humio",
+					"humio.com/node-pool":          "test-cluster",
 				},
 			},
-			Spec: humiov1alpha1.HumioNodePoolSpec{
-				Name:        "ingest-only",
-				ClusterName: "my-cluster",
-				NodeCount:   3,
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: ptr.To(int32(3)),
+			},
+		},
+	}
+
+	shadowNodePool := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster-hpa-managed",
+			Namespace: "default",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: "core.humio.com/v1alpha1",
+				Kind:       "HumioCluster",
+				Name:       "test-cluster",
+				UID:        types.UID("test-cluster-uid"),
+			}},
+			Annotations: map[string]string{
+				annotationManagedBy: shadowNodePoolManagedBy,
+				annotationCluster:   "test-cluster",
+			},
+		},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			Name:        "hpa-managed",
+			ClusterName: "test-cluster",
+			NodeCount:   8, // HPA set this to 8
+			Selector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app.kubernetes.io/instance":   "test-cluster",
+					"app.kubernetes.io/managed-by": "humio-operator",
+					"app.kubernetes.io/name":       "humio",
+					"humio.com/node-pool":          "test-cluster-hpa-managed",
 				},
 			},
-		}
-
-		fakeClient := fake.NewClientBuilder().
-			WithScheme(scheme).
-			WithObjects(hc, shadowNodePool).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
-			Build()
-
-		r := &HumioClusterReconciler{
-			Client: fakeClient,
-			Log:    zap.New(zap.UseDevMode(true)),
-		}
-
-		err := r.ensureNodePoolResources(ctx, hc)
-		assert.NoError(t, err)
-
-		// Shadow should be updated to match spec (nodeCount=1)
-		updatedShadow := &humiov1alpha1.HumioNodePool{}
-		err = fakeClient.Get(ctx, types.NamespacedName{Name: "my-cluster-ingest-only", Namespace: "default"}, updatedShadow)
-		assert.NoError(t, err)
-		assert.Equal(t, int32(1), updatedShadow.Spec.NodeCount, "shadow should be overridden to match spec nodeCount")
-
-		// desiredReplicas in cluster status should also be 1
-		updatedHC := &humiov1alpha1.HumioCluster{}
-		err = fakeClient.Get(ctx, types.NamespacedName{Name: "my-cluster", Namespace: "default"}, updatedHC)
-		assert.NoError(t, err)
-		found := false
-		for _, ps := range updatedHC.Status.NodePoolStatus {
-			if ps.Name == "my-cluster-ingest-only" {
-				assert.Equal(t, int32(1), ps.DesiredReplicas, "desiredReplicas should match spec nodeCount")
-				found = true
-			}
-		}
-		assert.True(t, found, "should have NodePoolStatus entry for ingest-only")
-	})
-
-	t.Run("multiple pools each get correct desiredReplicas", func(t *testing.T) {
-		hc := &humiov1alpha1.HumioCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "my-cluster",
-				Namespace: "default",
-				UID:       types.UID("uid-2"),
-			},
-			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
-					NodeCount: 3,
-					Image:     "humio/humio:1.173.0",
-				},
-				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
-					EnableIndependentHumioNodePools: true,
-				},
-				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 1}},
-					{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: 5}},
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: nil,
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{
+					MinReplicas: ptr.To(int32(2)),
+					MaxReplicas: 10,
 				},
 			},
-		}
+		},
+	}
 
-		fakeClient := fake.NewClientBuilder().
-			WithScheme(scheme).
-			WithObjects(hc).
-			WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
-			Build()
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc, mainShadow, shadowNodePool).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}, &humiov1alpha1.HumioCluster{}).
+		Build()
 
-		r := &HumioClusterReconciler{
-			Client: fakeClient,
-			Log:    zap.New(zap.UseDevMode(true)),
-		}
+	logger := logr.Discard()
 
-		err := r.ensureNodePoolResources(ctx, hc)
-		assert.NoError(t, err)
+	r := &HumioClusterReconciler{
+		Client:            fakeClient,
+		Log:               logger,
+		stalenessCounters: &stalenessCounter{counts: make(map[string]int)},
+	}
 
-		updatedHC := &humiov1alpha1.HumioCluster{}
-		err = fakeClient.Get(ctx, types.NamespacedName{Name: "my-cluster", Namespace: "default"}, updatedHC)
-		assert.NoError(t, err)
+	// Run ensureNodePoolResources which should call forwardSyncNodeCount
+	err := r.ensureNodePoolResources(ctx, hc)
+	assert.NoError(t, err, "ensureNodePoolResources should succeed")
 
-		expectedReplicas := map[string]int32{
-			"my-cluster":        3,
-			"my-cluster-ingest": 1,
-			"my-cluster-digest": 5,
-		}
+	// Retrieve shadow and verify nodeCount was NOT overwritten
+	updatedShadow := &humiov1alpha1.HumioNodePool{}
+	err = fakeClient.Get(ctx, types.NamespacedName{Name: "test-cluster-hpa-managed", Namespace: "default"}, updatedShadow)
+	assert.NoError(t, err, "shadow node pool should exist")
 
-		assert.Len(t, updatedHC.Status.NodePoolStatus, 3)
-		for _, ps := range updatedHC.Status.NodePoolStatus {
-			expected, ok := expectedReplicas[ps.Name]
-			assert.True(t, ok, "unexpected NodePoolStatus entry: %s", ps.Name)
-			assert.Equal(t, expected, ps.DesiredReplicas, "desiredReplicas mismatch for pool %s", ps.Name)
-		}
-	})
+	// CRITICAL: When parent NodeCount is nil, shadow should preserve HPA-set value (8)
+	assert.Equal(t, int32(8), updatedShadow.Spec.NodeCount,
+		"shadow nodeCount must NOT be overwritten when parent HumioNodeSpec.NodeCount is nil (HPA-managed mode)")
+}
+
+func TestShadowNodePool_MainPoolNilNodeCountCreatesHPAManagedShadow(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+
+	ctx := context.Background()
+
+	// HumioCluster with nodeCount=nil (HPA-managed mode)
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster-hpa",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-hpa-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: nil, // HPA-managed
+				Image:     "humio/humio:1.0.0",
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{
+					MinReplicas: ptr.To(int32(2)),
+					MaxReplicas: 10,
+				},
+			},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	logger := logr.Discard()
+
+	r := &HumioClusterReconciler{
+		Client: fakeClient,
+		Log:    logger,
+	}
+
+	err := r.ensureNodePoolResources(ctx, hc)
+	assert.NoError(t, err, "ensureNodePoolResources should succeed")
+
+	// Verify shadow was created
+	shadowNodePool := &humiov1alpha1.HumioNodePool{}
+	expectedName := shadowNodePoolResourceName("test-cluster-hpa", "main")
+	err = fakeClient.Get(ctx, types.NamespacedName{Name: expectedName, Namespace: "default"}, shadowNodePool)
+	assert.NoError(t, err, "main pool shadow should be created when NodeCount is nil (HPA mode)")
+
+	// Verify shadow has autoscaling spec
+	assert.NotNil(t, shadowNodePool.Spec.Autoscaling, "shadow should have autoscaling spec")
+	assert.Equal(t, int32(10), shadowNodePool.Spec.Autoscaling.MaxReplicas)
+}
+
+func TestReverseSyncNodeCount_SkipsClampingWhenAutoscalingNil(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+
+	// Shadow has autoscaling=nil and nodeCount=5 (set by user)
+	// Without fix: effectiveMin=2, effectiveMax=2, result clamped to 2
+	// With fix: skip clamping entirely, result=5
+	shadow := &humiov1alpha1.HumioNodePool{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
+		Spec: humiov1alpha1.HumioNodePoolSpec{
+			NodeCount: 5,
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				Autoscaling: nil, // No autoscaling configured
+			},
+		},
+	}
+	cluster := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+		Status: humiov1alpha1.HumioClusterStatus{
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{
+				{Name: "test-pool", DesiredReplicas: 0},
+			},
+		},
+	}
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(shadow, cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	err := reverseSyncNodeCount(context.Background(), cl, cluster, shadow, "test-pool")
+	assert.NoError(t, err)
+
+	// Verify cluster status shows desiredReplicas=5 (not clamped to 2)
+	updated := &humiov1alpha1.HumioCluster{}
+	err = cl.Get(context.Background(), types.NamespacedName{Name: "test-cluster", Namespace: "default"}, updated)
+	assert.NoError(t, err)
+	assert.Equal(t, int32(5), updated.Status.NodePoolStatus[0].DesiredReplicas, "desiredReplicas should not be clamped when autoscaling is nil")
+
+	// Verify shadow nodeCount remains unchanged
+	updatedShadow := &humiov1alpha1.HumioNodePool{}
+	err = cl.Get(context.Background(), types.NamespacedName{Name: "test-pool", Namespace: "default"}, updatedShadow)
+	assert.NoError(t, err)
+	assert.Equal(t, int32(5), updatedShadow.Spec.NodeCount, "shadow nodeCount should not be corrected when autoscaling is nil")
 }

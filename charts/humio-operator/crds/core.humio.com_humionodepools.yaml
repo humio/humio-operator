@@ -81,6 +81,7 @@ spec:
                   NodeCount is the top-level node count field used by the scale subresource.
                   This is set by the controller for shadow HumioNodePool CRs.
                 format: int32
+                minimum: 0
                 type: integer
               selector:
                 description: Selector is used by HPA to identify which pods belong
@@ -1058,6 +1059,27 @@ spec:
                       AuthServiceAccountName is no longer used as the auth sidecar container has been removed.
                       Deprecated: No longer used. The value will be ignored.
                     type: string
+                  autoscaling:
+                    description: |-
+                      Autoscaling defines bounds for HPA-driven scaling.
+                      When configured with EnableIndependentHumioNodePools, allows external autoscalers
+                      (HPA, KEDA) to manage replica counts within specified bounds.
+                    properties:
+                      maxReplicas:
+                        description: MaxReplicas is the upper bound for autoscaling.
+                          Must be >= 1.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                      minReplicas:
+                        description: MinReplicas is the lower bound for autoscaling.
+                          Must be >= 1.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    required:
+                    - maxReplicas
+                    type: object
                   containerLifecycle:
                     description: |-
                       ContainerLifecycle defines lifecycle actions for the main Humio container.
@@ -7576,9 +7598,9 @@ spec:
                       in the humio pod.
                     type: string
                   nodeCount:
-                    default: 0
                     description: NodeCount is the desired number of humio cluster
                       nodes
+                    format: int32
                     type: integer
                   nodePoolFeatures:
                     description: NodePoolFeatures defines the features that are allowed

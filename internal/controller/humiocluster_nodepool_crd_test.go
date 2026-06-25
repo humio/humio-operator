@@ -21,7 +21,7 @@ func TestHumioNodePoolCRDManifestGeneration(t *testing.T) {
 	crdPath := filepath.Join(projectRoot, "config/crd/bases/core.humio.com_humionodepools.yaml")
 
 	// Read CRD manifest
-	data, err := os.ReadFile(crdPath) // #nosec G304 -- test file reading known project-relative path
+	data, err := os.ReadFile(crdPath) //nolint:gosec // test reads from known project path
 	if err != nil {
 		t.Fatalf("failed to read CRD manifest at %s: %v", crdPath, err)
 	}
@@ -107,7 +107,7 @@ func TestHumioNodePoolRBACGeneration(t *testing.T) {
 	rolePath := filepath.Join(projectRoot, "config/rbac/role.yaml")
 
 	// Read ClusterRole manifest
-	data, err := os.ReadFile(rolePath) // #nosec G304 -- test file reading known project-relative path
+	data, err := os.ReadFile(rolePath) //nolint:gosec // test reads from known project path
 	if err != nil {
 		t.Fatalf("failed to read ClusterRole manifest at %s: %v", rolePath, err)
 	}
