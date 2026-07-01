@@ -141,7 +141,7 @@ var _ = AfterSuite(func() {
 	}
 })
 
-var _ = Describe("HumioCluster Owns HumioNodePool with GenerationChangedPredicate", func() {
+var _ = Describe("HumioCluster Owns HumioNodePool with GenerationChangedPredicate", Label("envtest"), func() {
 	var hc *humiov1alpha1.HumioCluster
 	var shadowCR *humiov1alpha1.HumioNodePool
 
