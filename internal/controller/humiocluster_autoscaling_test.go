@@ -170,10 +170,17 @@ func TestResolveEffectiveNodeCount(t *testing.T) {
 			expected:              3,
 		},
 		{
-			name:                  "default",
+			name:                  "default without autoscaling",
 			specNodeCount:         nil,
 			statusDesiredReplicas: 0,
 			autoscaling:           nil,
+			expected:              0,
+		},
+		{
+			name:                  "default with autoscaling",
+			specNodeCount:         nil,
+			statusDesiredReplicas: 0,
+			autoscaling:           &v1alpha1.AutoscalingSpec{MinReplicas: nil, MaxReplicas: 10},
 			expected:              2,
 		},
 	}

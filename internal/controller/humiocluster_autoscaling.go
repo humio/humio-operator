@@ -49,7 +49,8 @@ const defaultMinReplicas int32 = 2
 // 1. specNodeCount (explicit override, including 0)
 // 2. statusDesiredReplicas (last HPA-written value)
 // 3. autoscaling.MinReplicas
-// 4. default (2)
+// 4. defaultMinReplicas (only when autoscaling is configured)
+// 5. 0 (no autoscaling, no explicit count — backwards compatible with old int zero-value default)
 func resolveEffectiveNodeCount(specNodeCount *int32, statusDesiredReplicas int32, autoscaling *v1alpha1.AutoscalingSpec) int32 {
 	if specNodeCount != nil {
 		return *specNodeCount
@@ -57,8 +58,11 @@ func resolveEffectiveNodeCount(specNodeCount *int32, statusDesiredReplicas int32
 	if statusDesiredReplicas > 0 {
 		return statusDesiredReplicas
 	}
-	if autoscaling != nil && autoscaling.MinReplicas != nil {
-		return *autoscaling.MinReplicas
+	if autoscaling != nil {
+		if autoscaling.MinReplicas != nil {
+			return *autoscaling.MinReplicas
+		}
+		return defaultMinReplicas
 	}
-	return defaultMinReplicas
+	return 0
 }
