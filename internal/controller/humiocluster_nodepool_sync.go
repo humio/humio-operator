@@ -62,7 +62,7 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 		return r.cleanupAllShadowNodePools(ctx, hc)
 	}
 
-	if hc.Spec.NodeCount == nil || *hc.Spec.NodeCount > 0 {
+	if (hc.Spec.NodeCount != nil && *hc.Spec.NodeCount > 0) || (hc.Spec.NodeCount == nil && hc.Spec.Autoscaling != nil) {
 		if err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeSpec); err != nil {
 			return fmt.Errorf("failed to ensure main node pool shadow resource: %w", err)
 		}
@@ -224,7 +224,7 @@ func (r *HumioClusterReconciler) cleanupOrphanedShadowNodePools(ctx context.Cont
 	}
 
 	expectedNames := make(map[string]bool)
-	if hc.Spec.NodeCount == nil || *hc.Spec.NodeCount > 0 {
+	if (hc.Spec.NodeCount != nil && *hc.Spec.NodeCount > 0) || (hc.Spec.NodeCount == nil && hc.Spec.Autoscaling != nil) {
 		expectedNames[shadowNodePoolResourceName(hc.Name, mainNodePoolName)] = true
 	}
 	for _, np := range hc.Spec.NodePools {

@@ -543,6 +543,182 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 	})
 }
 
+func TestShadowNodePool_NilNodeCountNoAutoscaling_SkipsMainPool(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+
+	ctx := context.Background()
+
+	// This test reproduces the reported bug: when enableIndependentHumioNodePools=true
+	// and root spec has nil nodeCount, nil autoscaling, and NO storage configuration,
+	// the operator must NOT create a main pool shadow. Previously the nil nodeCount
+	// defaulted to 2 via effectiveMinReplicas, creating a shadow that failed validation:
+	// "no storage configuration provided: exactly one of dataVolumeSource and
+	// dataVolumePersistentVolumeClaimSpecTemplate must be set"
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster-nopool",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-nopool-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount:   nil, // omitted — user manages all pods via named pools
+				Autoscaling: nil, // no HPA on root
+				Image:       "humio/humio:1.0.0",
+				// Deliberately NO dataVolumeSource or dataVolumePersistentVolumeClaimSpecTemplate
+			},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+			NodePools: []humiov1alpha1.HumioNodePoolSpec{
+				{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
+				{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(3))}},
+			},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	r := &HumioClusterReconciler{
+		Client: fakeClient,
+		Log:    logr.Discard(),
+	}
+
+	err := r.ensureNodePoolResources(ctx, hc)
+	assert.NoError(t, err, "ensureNodePoolResources should succeed without storage validation error")
+
+	nodePoolList := &humiov1alpha1.HumioNodePoolList{}
+	err = fakeClient.List(ctx, nodePoolList)
+	assert.NoError(t, err)
+
+	// Only the named pools should be created, not a main pool
+	assert.Equal(t, 2, len(nodePoolList.Items), "should only create named pool shadows, not a main pool")
+
+	names := map[string]bool{}
+	for _, np := range nodePoolList.Items {
+		names[np.Name] = true
+	}
+	assert.True(t, names["test-cluster-nopool-ingest"], "ingest pool should exist")
+	assert.True(t, names["test-cluster-nopool-digest"], "digest pool should exist")
+	assert.False(t, names["test-cluster-nopool"], "main pool shadow should NOT be created")
+}
+
+func TestShadowNodePool_NilNodeCountWithAutoscaling_CreatesMainPool(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+
+	ctx := context.Background()
+
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster-hpa2",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-hpa2-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount: nil, // HPA manages replicas
+				Image:     "humio/humio:1.0.0",
+				Autoscaling: &humiov1alpha1.AutoscalingSpec{
+					MinReplicas: ptr.To(int32(2)),
+					MaxReplicas: 10,
+				},
+			},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	r := &HumioClusterReconciler{
+		Client: fakeClient,
+		Log:    logr.Discard(),
+	}
+
+	err := r.ensureNodePoolResources(ctx, hc)
+	assert.NoError(t, err, "ensureNodePoolResources should succeed")
+
+	// Main pool shadow should be created because autoscaling is configured
+	shadowNodePool := &humiov1alpha1.HumioNodePool{}
+	expectedName := shadowNodePoolResourceName("test-cluster-hpa2", "main")
+	err = fakeClient.Get(ctx, types.NamespacedName{Name: expectedName, Namespace: "default"}, shadowNodePool)
+	assert.NoError(t, err, "main pool shadow should be created when nodeCount is nil but autoscaling is set")
+	assert.NotNil(t, shadowNodePool.Spec.Autoscaling)
+}
+
+func TestShadowNodePool_ExplicitNodeCountPositive_CreatesMainPool(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+
+	ctx := context.Background()
+
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-cluster-explicit",
+			Namespace: "default",
+			UID:       types.UID("test-cluster-explicit-uid"),
+		},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				NodeCount:   ptr.To(int32(3)),
+				Autoscaling: nil, // no HPA, fixed size
+				Image:       "humio/humio:1.0.0",
+			},
+			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
+				EnableIndependentHumioNodePools: true,
+			},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(hc).
+		WithStatusSubresource(&humiov1alpha1.HumioNodePool{}).
+		Build()
+
+	r := &HumioClusterReconciler{
+		Client: fakeClient,
+		Log:    logr.Discard(),
+	}
+
+	err := r.ensureNodePoolResources(ctx, hc)
+	assert.NoError(t, err)
+
+	shadowNodePool := &humiov1alpha1.HumioNodePool{}
+	expectedName := shadowNodePoolResourceName("test-cluster-explicit", "main")
+	err = fakeClient.Get(ctx, types.NamespacedName{Name: expectedName, Namespace: "default"}, shadowNodePool)
+	assert.NoError(t, err, "main pool shadow should be created when nodeCount > 0")
+	assert.Equal(t, int32(3), shadowNodePool.Spec.NodeCount)
+}
+
+func TestNodeCountOrDefault_NilWithNilAutoscaling_Returns2(t *testing.T) {
+	// Documents the root cause of the storage validation bug:
+	// nodeCountOrDefault(nil, nil) returns 2 (via effectiveMinReplicas fallback).
+	// Without the condition fix, the main pool shadow would be created with nodeCount=2,
+	// then ensureValidStorageConfiguration would fire because GetNodeCount()=2 > 0,
+	// producing: "no storage configuration provided: exactly one of dataVolumeSource
+	// and dataVolumePersistentVolumeClaimSpecTemplate must be set"
+	//
+	// The fix prevents this by not creating the shadow at all when nodeCount is nil
+	// and autoscaling is nil.
+	result := nodeCountOrDefault(nil, nil)
+	assert.Equal(t, int32(2), result, "nodeCountOrDefault(nil, nil) returns 2 — this is why the shadow must not be created in this case")
+}
+
 func TestShadowNodePoolStatusPatch(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = humiov1alpha1.AddToScheme(scheme)
