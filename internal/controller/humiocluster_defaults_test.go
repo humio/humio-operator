@@ -1327,3 +1327,174 @@ func TestGetNodeCount_NilPointer(t *testing.T) {
 		})
 	}
 }
+
+func TestRoleConstants(t *testing.T) {
+	tests := []struct {
+		name     string
+		constant string
+		expected string
+	}{
+		{"NodeRoleIngestOnly matches ingestonly", NodeRoleIngestOnly, "ingestonly"},
+		{"NodeRoleLightweightIngestOnly matches lightweightingestonly", NodeRoleLightweightIngestOnly, "lightweightingestonly"},
+		{"EnvVarNodeRoles matches NODE_ROLES", EnvVarNodeRoles, "NODE_ROLES"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.constant != tt.expected {
+				t.Errorf("got %q, want %q", tt.constant, tt.expected)
+			}
+		})
+	}
+}
+
+func TestGetNodePoolFeatureAllowedAPIRequestTypes_IngestOnly(t *testing.T) {
+	hnp := &HumioNodePool{
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{Name: "NODE_ROLES", Value: "ingestonly"},
+			},
+			NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
+				AllowedAPIRequestTypes: nil,
+			},
+		},
+	}
+	result := hnp.GetNodePoolFeatureAllowedAPIRequestTypes()
+	if len(result) != 0 {
+		t.Errorf("got %v, want empty slice for ingestonly", result)
+	}
+}
+
+func TestGetNodePoolFeatureAllowedAPIRequestTypes_LightweightIngestOnly(t *testing.T) {
+	hnp := &HumioNodePool{
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{Name: "NODE_ROLES", Value: "lightweightingestonly"},
+			},
+			NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
+				AllowedAPIRequestTypes: nil,
+			},
+		},
+	}
+	result := hnp.GetNodePoolFeatureAllowedAPIRequestTypes()
+	if len(result) != 0 {
+		t.Errorf("got %v, want empty slice for lightweightingestonly", result)
+	}
+}
+
+func TestGetNodePoolFeatureAllowedAPIRequestTypes_NonIngest(t *testing.T) {
+	tests := []struct {
+		name      string
+		nodeRoles string
+		envVars   []corev1.EnvVar
+	}{
+		{"empty NODE_ROLES", "", []corev1.EnvVar{{Name: "NODE_ROLES", Value: ""}}},
+		{"all role", "all", []corev1.EnvVar{{Name: "NODE_ROLES", Value: "all"}}},
+		{"httponly role", "httponly", []corev1.EnvVar{{Name: "NODE_ROLES", Value: "httponly"}}},
+		{"NODE_ROLES unset", "", []corev1.EnvVar{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					EnvironmentVariables: tt.envVars,
+					NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
+						AllowedAPIRequestTypes: nil,
+					},
+				},
+			}
+			result := hnp.GetNodePoolFeatureAllowedAPIRequestTypes()
+			if len(result) != 1 || result[0] != "OperatorInternal" {
+				t.Errorf("got %v, want [OperatorInternal] for %s", result, tt.name)
+			}
+		})
+	}
+}
+
+func TestGetNodePoolFeatureAllowedAPIRequestTypes_ExplicitOverride(t *testing.T) {
+	tests := []struct {
+		name      string
+		override  *[]string
+		nodeRoles string
+		expected  []string
+	}{
+		{
+			"explicit OperatorInternal on ingest-only",
+			&[]string{"OperatorInternal"},
+			"ingestonly",
+			[]string{"OperatorInternal"},
+		},
+		{
+			"explicit empty on query-capable",
+			&[]string{},
+			"",
+			[]string{},
+		},
+		{
+			"explicit custom on httponly",
+			&[]string{"Custom"},
+			"httponly",
+			[]string{"Custom"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					EnvironmentVariables: []corev1.EnvVar{
+						{Name: "NODE_ROLES", Value: tt.nodeRoles},
+					},
+					NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
+						AllowedAPIRequestTypes: tt.override,
+					},
+				},
+			}
+			result := hnp.GetNodePoolFeatureAllowedAPIRequestTypes()
+			if !slicesEqual(result, tt.expected) {
+				t.Errorf("got %v, want %v", result, tt.expected)
+			}
+		})
+	}
+}
+
+func slicesEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestGetNodePoolFeatureAllowedAPIRequestTypes_ValueFrom(t *testing.T) {
+	// [DESIGN F-001] ValueFrom not resolved — EnvVarValue returns ""
+	// Ingest-only pool using ValueFrom gets OperatorInternal (broken behavior)
+	// User MUST set AllowedAPIRequestTypes: [] explicitly to exclude from service
+	hnp := &HumioNodePool{
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{
+					Name: "NODE_ROLES",
+					ValueFrom: &corev1.EnvVarSource{
+						ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
+							LocalObjectReference: corev1.LocalObjectReference{Name: "roles-config"},
+							Key:                  "node_roles",
+						},
+					},
+				},
+			},
+			NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
+				AllowedAPIRequestTypes: nil,
+			},
+		},
+	}
+	result := hnp.GetNodePoolFeatureAllowedAPIRequestTypes()
+	// EnvVarValue returns "" for ValueFrom → treated as unset → default included
+	if len(result) != 1 || result[0] != "OperatorInternal" {
+		t.Errorf("got %v, want [OperatorInternal] for ValueFrom NODE_ROLES", result)
+	}
+}

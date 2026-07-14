@@ -62,6 +62,13 @@ const (
 
 	// nodepool internal
 	NodePoolFeatureAllowedAPIRequestType = "OperatorInternal"
+
+	// NodeRoleIngestOnly is the NODE_ROLES value for ingest-only nodes.
+	NodeRoleIngestOnly = "ingestonly"
+	// NodeRoleLightweightIngestOnly is the NODE_ROLES value for lightweight-ingest-only nodes.
+	NodeRoleLightweightIngestOnly = "lightweightingestonly"
+	// EnvVarNodeRoles is the environment variable key for node role configuration.
+	EnvVarNodeRoles = "NODE_ROLES"
 )
 
 type HumioNodePool struct {
@@ -993,10 +1000,20 @@ func (hnp *HumioNodePool) OkToDeletePvc() bool {
 	return hnp.GetDataVolumePersistentVolumeClaimPolicy().ReclaimType == humiov1alpha1.HumioPersistentVolumeReclaimTypeOnNodeDelete
 }
 
+// GetNodePoolFeatureAllowedAPIRequestTypes returns the list of allowed API
+// request type features for this node pool. When AllowedAPIRequestTypes is nil,
+// ingest-only roles (ingestonly, lightweightingestonly) return an empty slice;
+// all other roles return the default OperatorInternal feature.
 func (hnp *HumioNodePool) GetNodePoolFeatureAllowedAPIRequestTypes() []string {
 	if hnp.humioNodeSpec.NodePoolFeatures.AllowedAPIRequestTypes != nil {
 		return *hnp.humioNodeSpec.NodePoolFeatures.AllowedAPIRequestTypes
 	}
+
+	nodeRoles := EnvVarValue(hnp.GetEnvironmentVariables(), EnvVarNodeRoles)
+	if nodeRoles == NodeRoleIngestOnly || nodeRoles == NodeRoleLightweightIngestOnly {
+		return []string{}
+	}
+
 	return []string{NodePoolFeatureAllowedAPIRequestType}
 }
 
