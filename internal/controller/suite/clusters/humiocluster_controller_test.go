@@ -7163,6 +7163,162 @@ var _ = Describe("HumioCluster Controller", func() {
 				ContainSubstring("either minAvailable or maxUnavailable must be specified")))
 		})
 	})
+	Context("PDB Freeze During Update", Label("envtest", "dummy"), func() {
+		It("Should freeze the PDB during update and restore on return to Running", func() {
+			key := types.NamespacedName{
+				Name:      "humiocluster-pdb-freeze",
+				Namespace: testProcessNamespace,
+			}
+			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
+			toCreate.Spec.Image = versions.OldSupportedHumioVersion()
+			toCreate.Spec.NodeCount = helpers.Int32Ptr(2)
+
+			freeze := true
+			userMin := intstr.FromInt32(1)
+			toCreate.Spec.PodDisruptionBudget = &humiov1alpha1.HumioPodDisruptionBudgetSpec{
+				MinAvailable:       &userMin,
+				FreezeDuringUpdate: &freeze,
+			}
+
+			ctx := context.Background()
+			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
+			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
+
+			hnp := controller.NewHumioNodeManagerFromHumioCluster(toCreate)
+			pdbKey := types.NamespacedName{Name: hnp.GetPodDisruptionBudgetName(), Namespace: key.Namespace}
+			replicaCount := intstr.FromInt32(*toCreate.Spec.NodeCount)
+
+			suite.UsingClusterBy(key.Name, "Verifying PDB reflects user minAvailable while Running")
+			Eventually(func() *intstr.IntOrString {
+				var pdb policyv1.PodDisruptionBudget
+				if err := k8sClient.Get(ctx, pdbKey, &pdb); err != nil {
+					return nil
+				}
+				return pdb.Spec.MinAvailable
+			}, testTimeout, suite.TestInterval).Should(Equal(&userMin))
+
+			suite.UsingClusterBy(key.Name, "Bumping Spec.Image to trigger an upgrade")
+			var updatedHumioCluster humiov1alpha1.HumioCluster
+			Eventually(func() error {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				if err := k8sClient.Get(ctx, key, &updatedHumioCluster); err != nil {
+					return err
+				}
+				updatedHumioCluster.Spec.Image = versions.UpgradeJumpHumioVersion()
+				return k8sClient.Update(ctx, &updatedHumioCluster)
+			}, testTimeout, suite.TestInterval).Should(Succeed())
+
+			suite.UsingClusterBy(key.Name, "Waiting for the controller to enter Upgrading")
+			Eventually(func() string {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(BeIdenticalTo(humiov1alpha1.HumioClusterStateUpgrading))
+
+			suite.UsingClusterBy(key.Name, "Verifying PDB is frozen to replica count during the upgrade window")
+			Eventually(func() *intstr.IntOrString {
+				var pdb policyv1.PodDisruptionBudget
+				if err := k8sClient.Get(ctx, pdbKey, &pdb); err != nil {
+					return nil
+				}
+				return pdb.Spec.MinAvailable
+			}, testTimeout, suite.TestInterval).Should(Equal(&replicaCount))
+
+			suite.UsingClusterBy(key.Name, "Verifying MaxUnavailable is nil while PDB is frozen")
+			var frozenPDB policyv1.PodDisruptionBudget
+			Expect(k8sClient.Get(ctx, pdbKey, &frozenPDB)).To(Succeed())
+			Expect(frozenPDB.Spec.MaxUnavailable).To(BeNil())
+
+			suite.UsingClusterBy(key.Name, "Simulating pod restart so the controller can finish the rollout")
+			ensurePodsSimultaneousRestart(ctx, controller.NewHumioNodeManagerFromHumioCluster(&updatedHumioCluster), 2)
+
+			suite.UsingClusterBy(key.Name, "Waiting for the controller to return to Running")
+			Eventually(func() string {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(BeIdenticalTo(humiov1alpha1.HumioClusterStateRunning))
+
+			suite.UsingClusterBy(key.Name, "Verifying PDB minAvailable is restored to the user value")
+			Eventually(func() *intstr.IntOrString {
+				var pdb policyv1.PodDisruptionBudget
+				if err := k8sClient.Get(ctx, pdbKey, &pdb); err != nil {
+					return nil
+				}
+				return pdb.Spec.MinAvailable
+			}, testTimeout, suite.TestInterval).Should(Equal(&userMin))
+		})
+		It("Should NOT freeze PDB during update when freezeDuringUpdate is nil", func() {
+			key := types.NamespacedName{
+				Name:      "humiocluster-pdb-no-freeze",
+				Namespace: testProcessNamespace,
+			}
+			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
+			toCreate.Spec.Image = versions.OldSupportedHumioVersion()
+			toCreate.Spec.NodeCount = helpers.Int32Ptr(2)
+
+			userMin := intstr.FromInt32(1)
+			toCreate.Spec.PodDisruptionBudget = &humiov1alpha1.HumioPodDisruptionBudgetSpec{
+				MinAvailable: &userMin,
+			}
+
+			ctx := context.Background()
+			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
+			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
+
+			hnp := controller.NewHumioNodeManagerFromHumioCluster(toCreate)
+			pdbKey := types.NamespacedName{Name: hnp.GetPodDisruptionBudgetName(), Namespace: key.Namespace}
+
+			suite.UsingClusterBy(key.Name, "Verifying PDB reflects user minAvailable while Running")
+			Eventually(func() *intstr.IntOrString {
+				var pdb policyv1.PodDisruptionBudget
+				if err := k8sClient.Get(ctx, pdbKey, &pdb); err != nil {
+					return nil
+				}
+				return pdb.Spec.MinAvailable
+			}, testTimeout, suite.TestInterval).Should(Equal(&userMin))
+
+			suite.UsingClusterBy(key.Name, "Bumping Spec.Image to trigger an upgrade")
+			var updatedHumioCluster humiov1alpha1.HumioCluster
+			Eventually(func() error {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				if err := k8sClient.Get(ctx, key, &updatedHumioCluster); err != nil {
+					return err
+				}
+				updatedHumioCluster.Spec.Image = versions.UpgradeJumpHumioVersion()
+				return k8sClient.Update(ctx, &updatedHumioCluster)
+			}, testTimeout, suite.TestInterval).Should(Succeed())
+
+			suite.UsingClusterBy(key.Name, "Waiting for the controller to enter Upgrading")
+			Eventually(func() string {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(BeIdenticalTo(humiov1alpha1.HumioClusterStateUpgrading))
+
+			suite.UsingClusterBy(key.Name, "Verifying PDB minAvailable stays at user value (not frozen)")
+			Consistently(func() *intstr.IntOrString {
+				var pdb policyv1.PodDisruptionBudget
+				if err := k8sClient.Get(ctx, pdbKey, &pdb); err != nil {
+					return nil
+				}
+				return pdb.Spec.MinAvailable
+			}, 10*time.Second, suite.TestInterval).Should(Equal(&userMin))
+
+			suite.UsingClusterBy(key.Name, "Completing the upgrade lifecycle")
+			hnpUpdated := controller.NewHumioNodeManagerFromHumioCluster(&updatedHumioCluster)
+			Eventually(func() map[int]int {
+				markPodsWithRevisionAsReadyIfUsingEnvTest(ctx, hnpUpdated, 2, hnpUpdated.GetNodeCount())
+				return podReadyCountByRevision(ctx, hnpUpdated, 2)
+			}, testTimeout, suite.TestInterval).Should(HaveKeyWithValue(2, hnpUpdated.GetNodeCount()))
+
+			Eventually(func() string {
+				updatedHumioCluster = humiov1alpha1.HumioCluster{}
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(BeIdenticalTo(humiov1alpha1.HumioClusterStateRunning))
+		})
+	})
 	It("Should correctly manage pod disruption budgets", func() {
 		key := types.NamespacedName{
 			Name:      "humiocluster-pdb",

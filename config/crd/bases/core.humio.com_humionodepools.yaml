@@ -7635,6 +7635,12 @@ spec:
                         description: Enabled indicates whether PodDisruptionBudget
                           is enabled for this NodePool.
                         type: boolean
+                      freezeDuringUpdate:
+                        description: |-
+                          FreezeDuringUpdate blocks all voluntary pod evictions when the cluster is
+                          in Upgrading or Restarting state by setting minAvailable equal to the
+                          replica count. When nil or false, PDB fields reflect user-configured values.
+                        type: boolean
                       maxUnavailable:
                         anyOf:
                         - type: integer

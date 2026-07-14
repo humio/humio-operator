@@ -2321,6 +2321,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 				withNodePoolState(humiov1alpha1.HumioClusterStateUpgrading, hnp.GetNodePoolName(), hnp.GetDesiredPodRevision(), hnp.GetDesiredPodHash(), hnp.GetDesiredBootstrapTokenHash(), "")); err != nil {
 				return result, err
 			}
+
 			return reconcile.Result{Requeue: true}, nil
 		}
 		if !desiredLifecycleState.FoundVersionDifference() && desiredLifecycleState.FoundConfigurationDifference() {
@@ -2329,6 +2330,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 				withNodePoolState(humiov1alpha1.HumioClusterStateRestarting, hnp.GetNodePoolName(), hnp.GetDesiredPodRevision(), hnp.GetDesiredPodHash(), hnp.GetDesiredBootstrapTokenHash(), "")); err != nil {
 				return result, err
 			}
+
 			return reconcile.Result{Requeue: true}, nil
 		}
 	}
@@ -3341,24 +3343,54 @@ func (r *HumioClusterReconciler) reconcileSinglePDB(ctx context.Context, hc *hum
 		return nil
 	}
 
-	desiredPDB, err := r.constructPDB(hc, hnp, pdbSpec)
+	desiredPDB := r.constructPDB(hc, hnp, pdbSpec)
+
+	freezeEnabled := pdbSpec.FreezeDuringUpdate != nil && *pdbSpec.FreezeDuringUpdate
+
+	op, err := r.createOrUpdatePDB(ctx, hc, desiredPDB)
 	if err != nil {
-		r.Log.Error(err, "failed to construct PDB", "pdbName", pdbName)
-		return fmt.Errorf("failed to construct PDB: %w", err)
+		return err
 	}
 
-	return r.createOrUpdatePDB(ctx, hc, desiredPDB)
+	if freezeEnabled && isFreezeState(hnp.GetState()) &&
+		(op == controllerutil.OperationResultCreated || op == controllerutil.OperationResultUpdated) {
+		r.Log.Info("PDB freeze activated",
+			"nodePool", hnp.GetNodePoolName(),
+			"minAvailable", desiredPDB.Spec.MinAvailable)
+	}
+
+	if freezeEnabled && !isFreezeState(hnp.GetState()) &&
+		op == controllerutil.OperationResultUpdated {
+		r.Log.Info("PDB freeze released",
+			"nodePool", hnp.GetNodePoolName(),
+			"minAvailable", desiredPDB.Spec.MinAvailable,
+			"maxUnavailable", desiredPDB.Spec.MaxUnavailable)
+	}
+
+	return nil
 }
 
-// constructPDB creates a PodDisruptionBudget object for a given HumioCluster and HumioNodePool
-func (r *HumioClusterReconciler) constructPDB(hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool, pdbSpec *humiov1alpha1.HumioPodDisruptionBudgetSpec) (*policyv1.PodDisruptionBudget, error) {
-	pdbName := hnp.GetPodDisruptionBudgetName() // Use GetPodDisruptionBudgetName from HumioNodePool
+// constructPDB creates a PodDisruptionBudget object for a given HumioCluster and HumioNodePool.
+func (r *HumioClusterReconciler) constructPDB(hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool, pdbSpec *humiov1alpha1.HumioPodDisruptionBudgetSpec) *policyv1.PodDisruptionBudget {
+	pdbName := hnp.GetPodDisruptionBudgetName()
 
 	selector := &metav1.LabelSelector{
 		MatchLabels: kubernetes.MatchingLabelsForHumioNodePool(hc.Name, hnp.GetNodePoolName()),
 	}
 
-	minAvailable := pdbSpec.MinAvailable
+	minAvail, maxUnavail := effectiveMinAvailable(
+		hnp.GetState(),
+		pdbSpec.MinAvailable,
+		pdbSpec.MaxUnavailable,
+		hnp.GetNodeCount(),
+		pdbSpec.FreezeDuringUpdate,
+	)
+
+	if minAvail == nil && maxUnavail == nil {
+		defaultMin := intstr.FromInt32(1)
+		minAvail = &defaultMin
+	}
+
 	pdb := &policyv1.PodDisruptionBudget{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      pdbName,
@@ -3366,44 +3398,49 @@ func (r *HumioClusterReconciler) constructPDB(hc *humiov1alpha1.HumioCluster, hn
 			Labels:    hnp.GetNodePoolLabels(),
 		},
 		Spec: policyv1.PodDisruptionBudgetSpec{
-			Selector: selector,
+			Selector:       selector,
+			MinAvailable:   minAvail,
+			MaxUnavailable: maxUnavail,
 		},
 	}
 
-	// Set controller reference using controller-runtime utility
-	if err := controllerutil.SetControllerReference(hc, pdb, r.Scheme()); err != nil {
-		return nil, fmt.Errorf("failed to set controller reference: %w", err)
-	}
-
-	if minAvailable != nil {
-		pdb.Spec.MinAvailable = minAvailable
-	} else {
-		defaultMinAvailable := intstr.IntOrString{
-			Type:   intstr.Int,
-			IntVal: 1,
-		}
-		pdb.Spec.MinAvailable = &defaultMinAvailable
-	}
-
-	return pdb, nil
+	return pdb
 }
 
-// createOrUpdatePDB creates or updates a PodDisruptionBudget object
-func (r *HumioClusterReconciler) createOrUpdatePDB(ctx context.Context, hc *humiov1alpha1.HumioCluster, desiredPDB *policyv1.PodDisruptionBudget) error {
-	// Set owner reference so that the PDB is deleted when hc is deleted.
-	if err := controllerutil.SetControllerReference(hc, desiredPDB, r.Scheme()); err != nil {
-		return fmt.Errorf("failed to set owner reference on PDB %s/%s: %w", desiredPDB.Namespace, desiredPDB.Name, err)
+// createOrUpdatePDB creates or updates a PodDisruptionBudget using the
+// two-variable pattern. The bare lookup key receives live state from
+// CreateOrUpdate; the mutate closure copies desired fields onto it.
+func (r *HumioClusterReconciler) createOrUpdatePDB(ctx context.Context, hc *humiov1alpha1.HumioCluster, desired *policyv1.PodDisruptionBudget) (controllerutil.OperationResult, error) {
+	existing := &policyv1.PodDisruptionBudget{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      desired.Name,
+			Namespace: desired.Namespace,
+		},
 	}
 
-	op, err := controllerutil.CreateOrUpdate(ctx, r.Client, desiredPDB, func() error {
+	op, err := controllerutil.CreateOrUpdate(ctx, r.Client, existing, func() error {
+		if err := controllerutil.SetControllerReference(hc, existing, r.Scheme()); err != nil {
+			return fmt.Errorf("failed to set owner reference on PDB %s/%s: %w", existing.Namespace, existing.Name, err)
+		}
+		existing.Labels = desired.Labels
+		existing.Annotations = desired.Annotations
+		existing.Spec.Selector = desired.Spec.Selector
+		existing.Spec.MinAvailable = desired.Spec.MinAvailable
+		existing.Spec.MaxUnavailable = desired.Spec.MaxUnavailable
 		return nil
 	})
 	if err != nil {
-		r.Log.Error(err, "failed to create or update PDB", "pdb", desiredPDB.Name)
-		return fmt.Errorf("failed to create or update PDB %s/%s: %w", desiredPDB.Namespace, desiredPDB.Name, err)
+		r.Log.Error(err, "failed to create or update PDB", "pdb", desired.Name)
+		return controllerutil.OperationResultNone, fmt.Errorf("failed to create or update PDB %s/%s: %w", desired.Namespace, desired.Name, err)
 	}
-	r.Log.Info("PDB operation completed", "operation", op, "pdb", desiredPDB.Name)
-	return nil
+	if op == controllerutil.OperationResultCreated || op == controllerutil.OperationResultUpdated {
+		r.Log.Info("PDB reconciled",
+			"pdb", desired.Name,
+			"operation", string(op),
+			"minAvailable", desired.Spec.MinAvailable,
+			"maxUnavailable", desired.Spec.MaxUnavailable)
+	}
+	return op, nil
 }
 
 // findDuplicateEnvVars checks if there are duplicate environment variables in the provided list

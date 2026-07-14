@@ -447,6 +447,12 @@ type HumioPodDisruptionBudgetSpec struct {
 	// Enabled indicates whether PodDisruptionBudget is enabled for this NodePool.
 	// +kubebuilder:validation:Optional
 	Enabled bool `json:"enabled,omitempty"`
+
+	// FreezeDuringUpdate blocks all voluntary pod evictions when the cluster is
+	// in Upgrading or Restarting state by setting minAvailable equal to the
+	// replica count. When nil or false, PDB fields reflect user-configured values.
+	// +kubebuilder:validation:Optional
+	FreezeDuringUpdate *bool `json:"freezeDuringUpdate,omitempty"`
 }
 
 // DependencyCheckConfig configures startup dependency checks in the init container.
