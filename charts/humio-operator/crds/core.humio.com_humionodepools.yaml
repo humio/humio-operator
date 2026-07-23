@@ -4010,6 +4010,12 @@ spec:
                       DisableInitContainer is used to disable the init container completely which collects the availability zone from the Kubernetes worker node.
                       This is not recommended, unless you are using auto rebalancing partitions and are running in a single availability zone.
                     type: boolean
+                  enableNodePoolService:
+                    description: |-
+                      EnableNodePoolService controls whether the per-node-pool service is created for this pool.
+                      When nil or true, the per-pool service is created as normal (backwards compatible default).
+                      Set to false to opt out of per-pool service creation once workload-type aggregate services are in place.
+                    type: boolean
                   environmentVariables:
                     description: |-
                       EnvironmentVariables is the set of variables that will be supplied to all Pods in the given node pool.
@@ -9697,6 +9703,17 @@ spec:
                         - RollingUpdateBestEffort
                         type: string
                     type: object
+                  workloadTypes:
+                    description: |-
+                      WorkloadTypes is a list of workload types this pool participates in.
+                      Each entry adds a label humio.com/workload-type/{value}: "true" to pods.
+                      If nil, workload types are automatically derived from NODE_ROLES:
+                        all / "" / unset → ["digest", "ingest"]
+                        httponly / ingestonly / lightweightingestonly → ["ingest"]
+                      Set explicitly to override automatic derivation (e.g., when using INITIAL_DISABLED_NODE_TASKS).
+                    items:
+                      type: string
+                    type: array
                 type: object
             required:
             - name

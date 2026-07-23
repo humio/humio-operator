@@ -133,6 +133,11 @@ type HumioClusterSpec struct {
 	// NodePools can be used to define additional groups of Humio cluster pods that share a set of configuration.
 	NodePools []HumioNodePoolSpec `json:"nodePools,omitempty"`
 
+	// WorkloadServices defines aggregate services that span multiple node pools sharing the same workload type.
+	// Each entry creates a service named {cluster}-{name} that selects pods with the matching workload-type label.
+	// No aggregate services are created unless this field is populated.
+	WorkloadServices []WorkloadServiceSpec `json:"workloadServices,omitempty"`
+
 	// TelemetryConfig contains the configuration for telemetry collection when enabled
 	// Telemetry is enabled if this field is not nil
 	TelemetryConfig *HumioTelemetryConfig `json:"telemetryConfig,omitempty"`
@@ -335,6 +340,21 @@ type HumioNodeSpec struct {
 	// This can be used to configure preStop hooks for graceful shutdown.
 	// +optional
 	ContainerLifecycle *corev1.Lifecycle `json:"containerLifecycle,omitempty"`
+
+	// WorkloadTypes is a list of workload types this pool participates in.
+	// Each entry adds a label humio.com/workload-type/{value}: "true" to pods.
+	// If nil, workload types are automatically derived from NODE_ROLES:
+	//   all / "" / unset → ["digest", "ingest"]
+	//   httponly / ingestonly / lightweightingestonly → ["ingest"]
+	// Set explicitly to override automatic derivation (e.g., when using INITIAL_DISABLED_NODE_TASKS).
+	// +kubebuilder:validation:Optional
+	WorkloadTypes *[]string `json:"workloadTypes,omitempty"`
+
+	// EnableNodePoolService controls whether the per-node-pool service is created for this pool.
+	// When nil or true, the per-pool service is created as normal (backwards compatible default).
+	// Set to false to opt out of per-pool service creation once workload-type aggregate services are in place.
+	// +kubebuilder:validation:Optional
+	EnableNodePoolService *bool `json:"enableNodePoolService,omitempty"`
 }
 
 // HumioOperatorFeatureFlags contains feature flags applied to the Humio operator.
@@ -359,6 +379,40 @@ type HumioNodePoolFeatures struct {
 	// AllowedAPIRequestTypes is a list of API request types that are allowed by the node pool. Current options are:
 	// OperatorInternal. Defaults to [OperatorInternal]. To disallow all API request types, set this to [].
 	AllowedAPIRequestTypes *[]string `json:"allowedAPIRequestTypes,omitempty"`
+}
+
+// WorkloadServiceSpec defines an aggregate service that spans multiple node pools sharing the same workload type.
+type WorkloadServiceSpec struct {
+	// Name is the suffix for the aggregate service: {cluster}-{name}.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+
+	// WorkloadType is the workload-type label value to select on.
+	// The service selector will match pods with label humio.com/workload-type/{workloadType}: "true".
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	WorkloadType string `json:"workloadType"`
+
+	// ServiceType is the Kubernetes service type for the aggregate service. Default: ClusterIP.
+	// +kubebuilder:validation:Optional
+	ServiceType corev1.ServiceType `json:"serviceType,omitempty"`
+
+	// HumioServicePort is the port number for the HTTP interface on the aggregate service. Default: 8080.
+	// +kubebuilder:validation:Optional
+	HumioServicePort int32 `json:"humioServicePort,omitempty"`
+
+	// HumioESServicePort is the port number for the Elasticsearch interface on the aggregate service. Default: 9200.
+	// +kubebuilder:validation:Optional
+	HumioESServicePort int32 `json:"humioESServicePort,omitempty"`
+
+	// Labels to add to the aggregate service resource.
+	// +kubebuilder:validation:Optional
+	Labels map[string]string `json:"labels,omitempty"`
+
+	// Annotations to add to the aggregate service resource.
+	// +kubebuilder:validation:Optional
+	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
 // HumioUpdateStrategy contains a set of different toggles for defining how a set of pods should be replaced during

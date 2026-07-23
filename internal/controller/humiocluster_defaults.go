@@ -67,6 +67,8 @@ const (
 	NodeRoleIngestOnly = "ingestonly"
 	// NodeRoleLightweightIngestOnly is the NODE_ROLES value for lightweight-ingest-only nodes.
 	NodeRoleLightweightIngestOnly = "lightweightingestonly"
+	// NodeRoleHTTPOnly is the NODE_ROLES value for HTTP-only nodes (UI, query coord, ingest).
+	NodeRoleHTTPOnly = "httponly"
 	// EnvVarNodeRoles is the environment variable key for node role configuration.
 	EnvVarNodeRoles = "NODE_ROLES"
 )
@@ -98,6 +100,7 @@ type HumioNodePool struct {
 	podDisruptionBudget       *humiov1alpha1.HumioPodDisruptionBudgetSpec
 	managedFieldsTracker      corev1.Pod
 	statusDesiredReplicas     int32
+	workloadServicesEnabled   bool
 }
 
 func nodePoolImage(poolImage, clusterImage string) string {
@@ -180,6 +183,8 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			DependencyCheck:                             hc.Spec.DependencyCheck,
 			PodDisruptionBudget:                         hc.Spec.PodDisruptionBudget,
 			ContainerLifecycle:                          hc.Spec.ContainerLifecycle,
+			WorkloadTypes:                               hc.Spec.WorkloadTypes,
+			EnableNodePoolService:                       hc.Spec.EnableNodePoolService,
 		},
 		tls:                       hc.Spec.TLS,
 		idpCertificateSecretName:  hc.Spec.IdpCertificateSecretName,
@@ -197,6 +202,7 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 		desiredPodHash:            desiredPodHash,
 		desiredBootstrapTokenHash: desiredBootstrapTokenHash,
 		statusDesiredReplicas:     desiredReplicas,
+		workloadServicesEnabled:   len(hc.Spec.WorkloadServices) > 0,
 	}
 }
 
@@ -273,6 +279,8 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			DependencyCheck:                hnp.DependencyCheck,
 			PodDisruptionBudget:            hnp.PodDisruptionBudget,
 			ContainerLifecycle:             hnp.ContainerLifecycle,
+			WorkloadTypes:                  hnp.WorkloadTypes,
+			EnableNodePoolService:          hnp.EnableNodePoolService,
 		},
 		tls:                       hc.Spec.TLS,
 		idpCertificateSecretName:  hc.Spec.IdpCertificateSecretName,
@@ -290,6 +298,7 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 		desiredPodHash:            desiredPodHash,
 		desiredBootstrapTokenHash: desiredBootstrapTokenHash,
 		statusDesiredReplicas:     desiredReplicas,
+		workloadServicesEnabled:   len(hc.Spec.WorkloadServices) > 0,
 	}
 }
 
@@ -590,7 +599,31 @@ func (hnp *HumioNodePool) GetPodLabels() map[string]string {
 			labels[kubernetes.FeatureLabelName] = NodePoolFeatureAllowedAPIRequestType
 		}
 	}
+	if hnp.workloadServicesEnabled {
+		for _, wt := range hnp.GetWorkloadTypes() {
+			labels[kubernetes.WorkloadTypeLabelPrefix+wt] = "true"
+		}
+	}
 	return labels
+}
+
+// GetWorkloadTypes returns the workload types for this node pool.
+// If WorkloadTypes is explicitly set, it returns that value.
+// Otherwise, it auto-derives from NODE_ROLES:
+//
+//	all / "" / unset → ["digest", "ingest"]
+//	httponly / ingestonly / lightweightingestonly → ["ingest"]
+func (hnp *HumioNodePool) GetWorkloadTypes() []string {
+	if hnp.humioNodeSpec.WorkloadTypes != nil {
+		return *hnp.humioNodeSpec.WorkloadTypes
+	}
+	nodeRoles := EnvVarValue(hnp.GetEnvironmentVariables(), EnvVarNodeRoles)
+	switch nodeRoles {
+	case NodeRoleIngestOnly, NodeRoleLightweightIngestOnly, NodeRoleHTTPOnly:
+		return []string{"ingest"}
+	default:
+		return []string{"digest", "ingest"}
+	}
 }
 
 func (hnp *HumioNodePool) GetCommonClusterLabels() map[string]string {
@@ -933,6 +966,13 @@ func (hnp *HumioNodePool) GetServiceName() string {
 		return hnp.clusterName
 	}
 	return fmt.Sprintf("%s-%s", hnp.clusterName, hnp.nodePoolName)
+}
+
+func (hnp *HumioNodePool) NodePoolServiceEnabled() bool {
+	if hnp.humioNodeSpec.EnableNodePoolService == nil {
+		return true
+	}
+	return *hnp.humioNodeSpec.EnableNodePoolService
 }
 
 func (hnp *HumioNodePool) InitContainerDisabled() bool {

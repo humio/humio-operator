@@ -4058,6 +4058,12 @@ spec:
                   DisableInitContainer is used to disable the init container completely which collects the availability zone from the Kubernetes worker node.
                   This is not recommended, unless you are using auto rebalancing partitions and are running in a single availability zone.
                 type: boolean
+              enableNodePoolService:
+                description: |-
+                  EnableNodePoolService controls whether the per-node-pool service is created for this pool.
+                  When nil or true, the per-pool service is created as normal (backwards compatible default).
+                  Set to false to opt out of per-pool service creation once workload-type aggregate services are in place.
+                type: boolean
               environmentVariables:
                 description: |-
                   EnvironmentVariables is the set of variables that will be supplied to all Pods in the given node pool.
@@ -11805,6 +11811,12 @@ spec:
                             DisableInitContainer is used to disable the init container completely which collects the availability zone from the Kubernetes worker node.
                             This is not recommended, unless you are using auto rebalancing partitions and are running in a single availability zone.
                           type: boolean
+                        enableNodePoolService:
+                          description: |-
+                            EnableNodePoolService controls whether the per-node-pool service is created for this pool.
+                            When nil or true, the per-pool service is created as normal (backwards compatible default).
+                            Set to false to opt out of per-pool service creation once workload-type aggregate services are in place.
+                          type: boolean
                         environmentVariables:
                           description: |-
                             EnvironmentVariables is the set of variables that will be supplied to all Pods in the given node pool.
@@ -17539,6 +17551,17 @@ spec:
                               - RollingUpdateBestEffort
                               type: string
                           type: object
+                        workloadTypes:
+                          description: |-
+                            WorkloadTypes is a list of workload types this pool participates in.
+                            Each entry adds a label humio.com/workload-type/{value}: "true" to pods.
+                            If nil, workload types are automatically derived from NODE_ROLES:
+                              all / "" / unset → ["digest", "ingest"]
+                              httponly / ingestonly / lightweightingestonly → ["ingest"]
+                            Set explicitly to override automatic derivation (e.g., when using INITIAL_DISABLED_NODE_TASKS).
+                          items:
+                            type: string
+                          type: array
                       type: object
                   required:
                   - name
@@ -19740,6 +19763,67 @@ spec:
                   ViewGroupPermissions is a multi-line string containing view-group-permissions.json.
                   Deprecated: Use RolePermissions instead.
                 type: string
+              workloadServices:
+                description: |-
+                  WorkloadServices defines aggregate services that span multiple node pools sharing the same workload type.
+                  Each entry creates a service named {cluster}-{name} that selects pods with the matching workload-type label.
+                  No aggregate services are created unless this field is populated.
+                items:
+                  description: WorkloadServiceSpec defines an aggregate service that
+                    spans multiple node pools sharing the same workload type.
+                  properties:
+                    annotations:
+                      additionalProperties:
+                        type: string
+                      description: Annotations to add to the aggregate service resource.
+                      type: object
+                    humioESServicePort:
+                      description: 'HumioESServicePort is the port number for the
+                        Elasticsearch interface on the aggregate service. Default:
+                        9200.'
+                      format: int32
+                      type: integer
+                    humioServicePort:
+                      description: 'HumioServicePort is the port number for the HTTP
+                        interface on the aggregate service. Default: 8080.'
+                      format: int32
+                      type: integer
+                    labels:
+                      additionalProperties:
+                        type: string
+                      description: Labels to add to the aggregate service resource.
+                      type: object
+                    name:
+                      description: 'Name is the suffix for the aggregate service:
+                        {cluster}-{name}.'
+                      minLength: 1
+                      type: string
+                    serviceType:
+                      description: 'ServiceType is the Kubernetes service type for
+                        the aggregate service. Default: ClusterIP.'
+                      type: string
+                    workloadType:
+                      description: |-
+                        WorkloadType is the workload-type label value to select on.
+                        The service selector will match pods with label humio.com/workload-type/{workloadType}: "true".
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  - workloadType
+                  type: object
+                type: array
+              workloadTypes:
+                description: |-
+                  WorkloadTypes is a list of workload types this pool participates in.
+                  Each entry adds a label humio.com/workload-type/{value}: "true" to pods.
+                  If nil, workload types are automatically derived from NODE_ROLES:
+                    all / "" / unset → ["digest", "ingest"]
+                    httponly / ingestonly / lightweightingestonly → ["ingest"]
+                  Set explicitly to override automatic derivation (e.g., when using INITIAL_DISABLED_NODE_TASKS).
+                items:
+                  type: string
+                type: array
             required:
             - license
             type: object

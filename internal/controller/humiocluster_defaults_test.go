@@ -1498,3 +1498,98 @@ func TestGetNodePoolFeatureAllowedAPIRequestTypes_ValueFrom(t *testing.T) {
 		t.Errorf("got %v, want [OperatorInternal] for ValueFrom NODE_ROLES", result)
 	}
 }
+
+func TestGetWorkloadTypes_AutoDerive(t *testing.T) {
+	tests := []struct {
+		name     string
+		envValue string
+		expected []string
+	}{
+		{"all role", "all", []string{"digest", "ingest"}},
+		{"empty/unset", "", []string{"digest", "ingest"}},
+		{"ingestonly", "ingestonly", []string{"ingest"}},
+		{"lightweightingestonly", "lightweightingestonly", []string{"ingest"}},
+		{"httponly", "httponly", []string{"ingest"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var envVars []corev1.EnvVar
+			if tt.envValue != "" {
+				envVars = []corev1.EnvVar{{Name: "NODE_ROLES", Value: tt.envValue}}
+			}
+			hnp := &HumioNodePool{
+				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					EnvironmentVariables: envVars,
+				},
+			}
+			result := hnp.GetWorkloadTypes()
+			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestGetWorkloadTypes_ExplicitOverride(t *testing.T) {
+	override := []string{"custom-type"}
+	hnp := &HumioNodePool{
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{Name: "NODE_ROLES", Value: "all"},
+			},
+			WorkloadTypes: &override,
+		},
+	}
+	result := hnp.GetWorkloadTypes()
+	assert.Equal(t, []string{"custom-type"}, result)
+}
+
+func TestGetPodLabels_WorkloadTypeLabels(t *testing.T) {
+	hnp := &HumioNodePool{
+		clusterName: "test-cluster",
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{Name: "NODE_ROLES", Value: "all"},
+			},
+		},
+		workloadServicesEnabled: true,
+	}
+	labels := hnp.GetPodLabels()
+	assert.Equal(t, "true", labels[kubernetes.WorkloadTypeLabelPrefix+"digest"])
+	assert.Equal(t, "true", labels[kubernetes.WorkloadTypeLabelPrefix+"ingest"])
+}
+
+func TestGetPodLabels_NoWorkloadLabelsWhenDisabled(t *testing.T) {
+	hnp := &HumioNodePool{
+		clusterName: "test-cluster",
+		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			EnvironmentVariables: []corev1.EnvVar{
+				{Name: "NODE_ROLES", Value: "all"},
+			},
+		},
+		workloadServicesEnabled: false,
+	}
+	labels := hnp.GetPodLabels()
+	_, hasDigest := labels[kubernetes.WorkloadTypeLabelPrefix+"digest"]
+	_, hasIngest := labels[kubernetes.WorkloadTypeLabelPrefix+"ingest"]
+	assert.False(t, hasDigest, "should not have digest label when workload services disabled")
+	assert.False(t, hasIngest, "should not have ingest label when workload services disabled")
+}
+
+func TestNodePoolServiceEnabled(t *testing.T) {
+	t.Run("nil defaults to true", func(t *testing.T) {
+		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{}}
+		assert.True(t, hnp.NodePoolServiceEnabled())
+	})
+
+	t.Run("explicit true", func(t *testing.T) {
+		trueVal := true
+		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{EnableNodePoolService: &trueVal}}
+		assert.True(t, hnp.NodePoolServiceEnabled())
+	})
+
+	t.Run("explicit false", func(t *testing.T) {
+		falseVal := false
+		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{EnableNodePoolService: &falseVal}}
+		assert.False(t, hnp.NodePoolServiceEnabled())
+	})
+}

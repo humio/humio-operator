@@ -1813,6 +1813,17 @@ func (r *HumioClusterReconciler) ensurePersonalAPITokenForAdminUser(ctx context.
 }
 
 func (r *HumioClusterReconciler) ensureService(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
+	if !hnp.NodePoolServiceEnabled() {
+		existingService, err := kubernetes.GetService(ctx, r, hnp.GetNodePoolName(), hnp.GetNamespace())
+		if err == nil {
+			r.Log.Info(fmt.Sprintf("deleting per-pool service %s (enableNodePoolService=false)", existingService.Name))
+			if err = r.Delete(ctx, existingService); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("could not delete per-pool service %s", existingService.Name))
+			}
+		}
+		return nil
+	}
+
 	r.Log.Info("ensuring service")
 	existingService, err := kubernetes.GetService(ctx, r, hnp.GetNodePoolName(), hnp.GetNamespace())
 	service := ConstructService(hnp)
@@ -1883,6 +1894,71 @@ func (r *HumioClusterReconciler) ensureInternalServiceExists(ctx context.Context
 		}
 	}
 	return nil
+}
+
+func (r *HumioClusterReconciler) ensureWorkloadTypeServices(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
+	for _, ws := range hc.Spec.WorkloadServices {
+		serviceName := workloadTypeServiceName(hc.Name, ws.Name)
+		r.Log.Info(fmt.Sprintf("ensuring workload-type service %s", serviceName))
+		existingService, err := kubernetes.GetService(ctx, r, serviceName, hc.Namespace)
+		service := constructWorkloadTypeService(hc, ws)
+		if k8serrors.IsNotFound(err) {
+			if err := controllerutil.SetControllerReference(hc, service, r.Scheme()); err != nil {
+				return r.logErrorAndReturn(err, "could not set controller reference")
+			}
+			if err = r.Create(ctx, service); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("unable to create workload-type service %s", serviceName))
+			}
+			continue
+		}
+		if err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("failed to get workload-type service %s", serviceName))
+		}
+		if servicesMatchTest, matchErr := servicesMatch(existingService, service); !servicesMatchTest || matchErr != nil {
+			r.Log.Info(fmt.Sprintf("workload-type service %s requires update: %s", serviceName, matchErr))
+			updateService(existingService, service)
+			if err = r.Update(ctx, existingService); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("could not update workload-type service %s", serviceName))
+			}
+		}
+	}
+	return nil
+}
+
+func (r *HumioClusterReconciler) cleanupUnusedWorkloadTypeServices(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
+	configuredNames := make(map[string]bool)
+	for _, ws := range hc.Spec.WorkloadServices {
+		configuredNames[workloadTypeServiceName(hc.Name, ws.Name)] = true
+	}
+
+	serviceList := &corev1.ServiceList{}
+	if err := r.List(ctx, serviceList, client.InNamespace(hc.Namespace), client.MatchingLabels(kubernetes.LabelsForHumio(hc.Name))); err != nil {
+		return r.logErrorAndReturn(err, "unable to list services for workload-type cleanup")
+	}
+
+	for idx := range serviceList.Items {
+		svc := &serviceList.Items[idx]
+		if !hasWorkloadTypeSelector(svc) {
+			continue
+		}
+		if configuredNames[svc.Name] {
+			continue
+		}
+		r.Log.Info(fmt.Sprintf("deleting unused workload-type service %s", svc.Name))
+		if err := r.Delete(ctx, svc); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not delete unused workload-type service %s", svc.Name))
+		}
+	}
+	return nil
+}
+
+func hasWorkloadTypeSelector(svc *corev1.Service) bool {
+	for key := range svc.Spec.Selector {
+		if len(key) > len(kubernetes.WorkloadTypeLabelPrefix) && key[:len(kubernetes.WorkloadTypeLabelPrefix)] == kubernetes.WorkloadTypeLabelPrefix {
+			return true
+		}
+	}
+	return false
 }
 
 type resourceConfig struct {
@@ -3138,6 +3214,8 @@ func (r *HumioClusterReconciler) verifyHumioClusterConfigurationIsValid(ctx cont
 		r.ensureLicenseIsValid,
 		r.ensureHeadlessServiceExists,
 		r.ensureInternalServiceExists,
+		r.ensureWorkloadTypeServices,
+		r.cleanupUnusedWorkloadTypeServices,
 		r.validateUserDefinedServiceAccountsExists,
 	} {
 		if err := fun(ctx, hc); err != nil {
