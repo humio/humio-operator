@@ -1816,6 +1816,11 @@ func (r *HumioClusterReconciler) ensureService(ctx context.Context, hc *humiov1a
 	if !hnp.NodePoolServiceEnabled() {
 		existingService, err := kubernetes.GetService(ctx, r, hnp.GetNodePoolName(), hnp.GetNamespace())
 		if err == nil {
+			for _, ws := range hc.Spec.WorkloadServices {
+				if workloadTypeServiceName(hc.Name, ws.Name) == existingService.Name {
+					return nil
+				}
+			}
 			r.Log.Info(fmt.Sprintf("deleting per-pool service %s (enableNodePoolService=false)", existingService.Name))
 			if err = r.Delete(ctx, existingService); err != nil {
 				return r.logErrorAndReturn(err, fmt.Sprintf("could not delete per-pool service %s", existingService.Name))
@@ -1914,7 +1919,18 @@ func (r *HumioClusterReconciler) ensureWorkloadTypeServices(ctx context.Context,
 		if err != nil {
 			return r.logErrorAndReturn(err, fmt.Sprintf("failed to get workload-type service %s", serviceName))
 		}
-		if servicesMatchTest, matchErr := servicesMatch(existingService, service); !servicesMatchTest || matchErr != nil {
+		if existingService.Spec.Type != service.Spec.Type {
+			r.Log.Info(fmt.Sprintf("workload-type service %s requires delete/recreate due to type change: %s -> %s", serviceName, existingService.Spec.Type, service.Spec.Type))
+			if err = r.Delete(ctx, existingService); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("could not delete workload-type service %s for type change", serviceName))
+			}
+			if err := controllerutil.SetControllerReference(hc, service, r.Scheme()); err != nil {
+				return r.logErrorAndReturn(err, "could not set controller reference")
+			}
+			if err = r.Create(ctx, service); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("unable to recreate workload-type service %s", serviceName))
+			}
+		} else if servicesMatchTest, matchErr := servicesMatch(existingService, service); !servicesMatchTest || matchErr != nil {
 			r.Log.Info(fmt.Sprintf("workload-type service %s requires update: %s", serviceName, matchErr))
 			updateService(existingService, service)
 			if err = r.Update(ctx, existingService); err != nil {
