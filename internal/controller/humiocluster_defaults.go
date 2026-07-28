@@ -162,6 +162,8 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			TopologySpreadConstraints:                   hc.Spec.TopologySpreadConstraints,
 			TerminationGracePeriodSeconds:               hc.Spec.TerminationGracePeriodSeconds,
 			Affinity:                                    hc.Spec.Affinity,
+			DNSPolicy:                                   hc.Spec.DNSPolicy,
+			DNSConfig:                                   hc.Spec.DNSConfig,
 			SidecarContainers:                           hc.Spec.SidecarContainers,
 			ExtraInitContainers:                         hc.Spec.ExtraInitContainers,
 			ExtraKafkaConfigs:                           hc.Spec.ExtraKafkaConfigs,
@@ -258,6 +260,8 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			TopologySpreadConstraints:      hnp.TopologySpreadConstraints,
 			TerminationGracePeriodSeconds:  hnp.TerminationGracePeriodSeconds,
 			Affinity:                       hnp.Affinity,
+			DNSPolicy:                      hnp.DNSPolicy,
+			DNSConfig:                      hnp.DNSConfig,
 			SidecarContainers:              hnp.SidecarContainers,
 			ExtraInitContainers:            hnp.ExtraInitContainers,
 			ExtraKafkaConfigs:              hnp.ExtraKafkaConfigs,
@@ -848,6 +852,18 @@ func (hnp *HumioNodePool) GetExtraInitContainers() []corev1.Container {
 
 func (hnp *HumioNodePool) GetTolerations() []corev1.Toleration {
 	return hnp.humioNodeSpec.Tolerations
+}
+
+// DNSPolicy returns the DNS policy for pods in this node pool.
+// Returns empty string when unset, delegating DNS policy to Kubernetes defaults.
+func (hnp *HumioNodePool) DNSPolicy() corev1.DNSPolicy {
+	return hnp.humioNodeSpec.DNSPolicy
+}
+
+// DNSConfig returns the custom DNS configuration for pods in this node pool.
+// Returns nil when unset.
+func (hnp *HumioNodePool) DNSConfig() *corev1.PodDNSConfig {
+	return hnp.humioNodeSpec.DNSConfig
 }
 
 func (hnp *HumioNodePool) GetTopologySpreadConstraints() []corev1.TopologySpreadConstraint {

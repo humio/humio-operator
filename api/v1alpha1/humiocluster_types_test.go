@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 )
 
@@ -391,5 +392,50 @@ func TestHumioNodeSpec_WithoutAutoscaling(t *testing.T) {
 			t.Errorf("expected no autoscaling field in JSON, got: %s", s)
 			break
 		}
+	}
+}
+
+func TestHumioNodeSpecDNSFields(t *testing.T) {
+	tests := []struct {
+		name              string
+		spec              HumioNodeSpec
+		expectedPolicy    corev1.DNSPolicy
+		expectedConfigNil bool
+	}{
+		{
+			name:              "unset dns fields",
+			spec:              HumioNodeSpec{},
+			expectedPolicy:    "",
+			expectedConfigNil: true,
+		},
+		{
+			name: "dnsPolicy set to None",
+			spec: HumioNodeSpec{
+				DNSPolicy: "None",
+			},
+			expectedPolicy:    "None",
+			expectedConfigNil: true,
+		},
+		{
+			name: "dnsConfig set with nameservers",
+			spec: HumioNodeSpec{
+				DNSConfig: &corev1.PodDNSConfig{
+					Nameservers: []string{"1.1.1.1"},
+				},
+			},
+			expectedPolicy:    "",
+			expectedConfigNil: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.spec.DNSPolicy != tt.expectedPolicy {
+				t.Errorf("DNSPolicy = %v, want %v", tt.spec.DNSPolicy, tt.expectedPolicy)
+			}
+			if (tt.spec.DNSConfig == nil) != tt.expectedConfigNil {
+				t.Errorf("DNSConfig nil = %v, want %v", tt.spec.DNSConfig == nil, tt.expectedConfigNil)
+			}
+		})
 	}
 }

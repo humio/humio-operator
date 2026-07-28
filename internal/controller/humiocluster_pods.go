@@ -146,6 +146,8 @@ func constructBasePod(hnp *HumioNodePool, humioNodeName string, attachments *pod
 			ImagePullSecrets:      hnp.GetImagePullSecrets(),
 			Subdomain:             headlessServiceName(hnp.GetClusterName()),
 			Hostname:              humioNodeName,
+			DNSPolicy:             hnp.DNSPolicy(),
+			DNSConfig:             hnp.DNSConfig(),
 			Containers: []corev1.Container{
 				{
 					Name:            HumioContainerName,
@@ -858,7 +860,8 @@ func sanitizePod(hnp *HumioNodePool, pod *corev1.Pod) *corev1.Pod {
 	// To get a cleaner diff we can set these values to their zero values,
 	// or to the values as obtained by our functions returning our own defaults.
 	pod.Spec.RestartPolicy = ""
-	pod.Spec.DNSPolicy = ""
+	pod.Spec.DNSPolicy = hnp.DNSPolicy()
+	pod.Spec.DNSConfig = hnp.DNSConfig()
 	pod.Spec.SchedulerName = ""
 	pod.Spec.Priority = nil
 	pod.Spec.EnableServiceLinks = nil

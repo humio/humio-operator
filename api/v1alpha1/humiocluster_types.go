@@ -152,6 +152,7 @@ type HumioBootstrapTokenConfig struct {
 }
 
 // HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.
+// +kubebuilder:validation:XValidation:rule="!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig)",message="dnsConfig is required when dnsPolicy is None"
 type HumioNodeSpec struct {
 	// Image is the desired humio container image, including the image tag.
 	// The value from ImageSource takes precedence over Image.
@@ -252,6 +253,18 @@ type HumioNodeSpec struct {
 
 	// TopologySpreadConstraints defines the topologySpreadConstraints that will be attached to the humio pods
 	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+
+	// DNSPolicy sets the DNS policy for the pod.
+	// Valid values: ClusterFirst, ClusterFirstWithHostNet, Default, None.
+	// When unset, Kubernetes applies ClusterFirst default.
+	// +kubebuilder:validation:Enum=ClusterFirst;ClusterFirstWithHostNet;Default;None
+	// +optional
+	DNSPolicy corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+
+	// DNSConfig defines the DNS configuration for the pod.
+	// This field is required when DNSPolicy is set to None.
+	// +optional
+	DNSConfig *corev1.PodDNSConfig `json:"dnsConfig,omitempty"`
 
 	// SidecarContainers can be used in advanced use-cases where you want one or more sidecar container added to the
 	// Humio pod to help out in debugging purposes.

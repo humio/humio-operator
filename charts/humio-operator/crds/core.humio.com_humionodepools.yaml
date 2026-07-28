@@ -4010,6 +4010,62 @@ spec:
                       DisableInitContainer is used to disable the init container completely which collects the availability zone from the Kubernetes worker node.
                       This is not recommended, unless you are using auto rebalancing partitions and are running in a single availability zone.
                     type: boolean
+                  dnsConfig:
+                    description: |-
+                      DNSConfig defines the DNS configuration for the pod.
+                      This field is required when DNSPolicy is set to None.
+                    properties:
+                      nameservers:
+                        description: |-
+                          A list of DNS name server IP addresses.
+                          This will be appended to the base nameservers generated from DNSPolicy.
+                          Duplicated nameservers will be removed.
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      options:
+                        description: |-
+                          A list of DNS resolver options.
+                          This will be merged with the base options generated from DNSPolicy.
+                          Duplicated entries will be removed. Resolution options given in Options
+                          will override those that appear in the base DNSPolicy.
+                        items:
+                          description: PodDNSConfigOption defines DNS resolver options
+                            of a pod.
+                          properties:
+                            name:
+                              description: |-
+                                Name is this DNS resolver option's name.
+                                Required.
+                              type: string
+                            value:
+                              description: Value is this DNS resolver option's value.
+                              type: string
+                          type: object
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      searches:
+                        description: |-
+                          A list of DNS search domains for host-name lookup.
+                          This will be appended to the base search paths generated from DNSPolicy.
+                          Duplicated search paths will be removed.
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: atomic
+                    type: object
+                  dnsPolicy:
+                    description: |-
+                      DNSPolicy sets the DNS policy for the pod.
+                      Valid values: ClusterFirst, ClusterFirstWithHostNet, Default, None.
+                      When unset, Kubernetes applies ClusterFirst default.
+                    enum:
+                    - ClusterFirst
+                    - ClusterFirstWithHostNet
+                    - Default
+                    - None
+                    type: string
                   enableNodePoolService:
                     description: |-
                       EnableNodePoolService controls whether the per-node-pool service is created for this pool.
@@ -9715,6 +9771,9 @@ spec:
                       type: string
                     type: array
                 type: object
+                x-kubernetes-validations:
+                - message: dnsConfig is required when dnsPolicy is None
+                  rule: '!has(self.dnsPolicy) || self.dnsPolicy != ''None'' || has(self.dnsConfig)'
             required:
             - name
             type: object
