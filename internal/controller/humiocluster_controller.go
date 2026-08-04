@@ -622,6 +622,117 @@ func configMapDataChangedPredicate() predicate.Predicate {
 	}
 }
 
+// ensureDependencyCheckResources creates, updates, and garbage-collects HumioDependencyCheck CRs for a node pool.
+func (r *HumioClusterReconciler) ensureDependencyCheckResources(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) error {
+	clusterName := hc.Name
+	namespace := hc.Namespace
+	poolName := hnp.GetRawNodePoolName()
+
+	matchingLabels := kubernetes.LabelsForHumioDependencyCheck(clusterName)
+
+	existingChecks, err := kubernetes.ListHumioDependencyChecks(ctx, r, namespace, matchingLabels)
+	if err != nil {
+		return fmt.Errorf("failed to list HumioDependencyChecks: %w", err)
+	}
+
+	// Filter existing checks to only this pool
+	var poolChecks []humiov1alpha1.HumioDependencyCheck
+	for _, hdc := range existingChecks {
+		if hdc.Spec.NodePoolName == poolName {
+			poolChecks = append(poolChecks, hdc)
+		}
+	}
+
+	// If dependency checking is disabled, delete all owned CRs for this pool
+	if !hnp.DependencyCheckEnabled() {
+		for idx := range poolChecks {
+			r.Log.Info(fmt.Sprintf("Deleting stale HumioDependencyCheck %s (dependency checking disabled)", poolChecks[idx].Name))
+			if err := r.Delete(ctx, &poolChecks[idx]); err != nil && !k8serrors.IsNotFound(err) {
+				return fmt.Errorf("failed to delete HumioDependencyCheck %s: %w", poolChecks[idx].Name, err)
+			}
+		}
+		return nil
+	}
+
+	depConfig := hnp.GetDependencyCheckConfig()
+
+	// Warn about invalid exclude entries
+	if invalidExcludes := ValidateExcludeList(depConfig.Exclude); len(invalidExcludes) > 0 {
+		r.Log.Info(fmt.Sprintf("DependencyCheck config contains invalid exclude values %v (valid: kafka, s3, gcs)", invalidExcludes))
+	}
+
+	// Resolve envVarSourceData so discovery sees env vars from Secrets/ConfigMaps
+	envVarSourceData, _, err := r.getEnvVarSource(ctx, hnp)
+	if err != nil {
+		return fmt.Errorf("failed to get envVarSource for dependency check discovery: %w", err)
+	}
+
+	// Auto-discover checks using the same logic as env var builder
+	discovered := discoverDependencyChecks(hnp.GetEnvironmentVariables(), envVarSourceData, depConfig.Exclude)
+
+	// Build set of desired check types
+	desiredTypes := make(map[string]discoveredCheck)
+	for _, d := range discovered {
+		desiredTypes[d.checkType] = d
+	}
+
+	// Build set of existing check types
+	existingTypes := make(map[string]*humiov1alpha1.HumioDependencyCheck)
+	for idx := range poolChecks {
+		existingTypes[poolChecks[idx].Spec.CheckType] = &poolChecks[idx]
+	}
+
+	// Create missing CRs
+	for checkType, dc := range desiredTypes {
+		if _, exists := existingTypes[checkType]; exists {
+			continue
+		}
+
+		hdcName := kubernetes.DependencyCheckName(clusterName, poolName, checkType)
+		hdc := kubernetes.ConstructHumioDependencyCheck(clusterName, namespace, poolName, checkType)
+
+		if err := controllerutil.SetControllerReference(hc, hdc, r.Scheme()); err != nil {
+			return fmt.Errorf("failed to set controller reference on HumioDependencyCheck %s: %w", hdcName, err)
+		}
+
+		r.Log.Info(fmt.Sprintf("Creating HumioDependencyCheck %s (type=%s, pool=%s)", hdcName, checkType, poolName))
+		if err := r.Create(ctx, hdc); err != nil {
+			if k8serrors.IsAlreadyExists(err) {
+				continue
+			}
+			return fmt.Errorf("failed to create HumioDependencyCheck %s: %w", hdcName, err)
+		}
+
+		// Update status
+		hdc.Status.DiscoverySource = "auto"
+		hdc.Status.ConfiguredEnvVars = dc.envVars
+		hdc.Status.Conditions = []metav1.Condition{
+			{
+				Type:               humiov1alpha1.DependencyCheckConditionTypeConfigured,
+				Status:             metav1.ConditionTrue,
+				LastTransitionTime: metav1.Now(),
+				Reason:             humiov1alpha1.DependencyCheckReasonConfigured,
+				Message:            fmt.Sprintf("Auto-discovered %s dependency check", checkType),
+			},
+		}
+		if err := r.Status().Update(ctx, hdc); err != nil {
+			r.Log.Error(err, fmt.Sprintf("failed to update status for HumioDependencyCheck %s", hdcName))
+		}
+	}
+
+	// Delete stale CRs (check type no longer discovered or now excluded)
+	for checkType, hdc := range existingTypes {
+		if _, desired := desiredTypes[checkType]; !desired {
+			r.Log.Info(fmt.Sprintf("Deleting stale HumioDependencyCheck %s (check type %s no longer discovered)", hdc.Name, checkType))
+			if err := r.Delete(ctx, hdc); err != nil && !k8serrors.IsNotFound(err) {
+				return fmt.Errorf("failed to delete HumioDependencyCheck %s: %w", hdc.Name, err)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (r *HumioClusterReconciler) nodePoolPodsReady(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) (bool, error) {
 	foundPodList, err := kubernetes.ListPods(ctx, r, hnp.GetNamespace(), hnp.GetNodePoolLabels())
 	if err != nil {
