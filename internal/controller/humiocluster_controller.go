@@ -2616,6 +2616,14 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 	if desiredLifecycleState.ADifferenceWasDetectedAndManualDeletionsNotEnabled() {
 		if hc.Status.State == humiov1alpha1.HumioClusterStateRestarting || hc.Status.State == humiov1alpha1.HumioClusterStateUpgrading {
 			if podsStatus.waitingOnPods() && desiredLifecycleState.ShouldRollingRestart() {
+				// If we're only "waiting on pods" because we have fewer pods than
+				// nodeCount (missing pods, not unready pods), don't return here.
+				// Returning would starve ensurePodsExist, which runs later in the
+				// reconcile and is the only place that creates missing pods.
+				// Without this, a Restarting cluster with podCount<nodeCount is
+				// permanently stuck: readyCount never reaches nodeCount because
+				// the missing pod is never created.
+				missingPodsOnly := podsStatus.notReadyCount == 0 && podsStatus.readyCount < podsStatus.nodeCount
 				r.Log.Info(fmt.Sprintf("pods %s should be deleted, but waiting because not all other pods are "+
 					"ready. waitingOnPods=%v, clusterState=%s", desiredLifecycleState.namesOfPodsToBeReplaced(),
 					podsStatus.waitingOnPods(), hc.Status.State),
@@ -2624,9 +2632,19 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 					"podsStatus.notReadyCount", podsStatus.notReadyCount,
 					"!podsStatus.haveUnschedulablePodsOrPodsWithBadStatusConditions()", !podsStatus.haveUnschedulablePodsOrPodsWithBadStatusConditions(),
 					"!podsStatus.foundEvictedPodsOrPodsWithOrpahanedPVCs()", !podsStatus.foundEvictedPodsOrPodsWithOrpahanedPVCs(),
+					"missingPodsOnly", missingPodsOnly,
 				)
-				return r.updateStatus(ctx, r.Status(), hc, statusOptions().
+				if !missingPodsOnly {
+					return r.updateStatus(ctx, r.Status(), hc, statusOptions().
+						withMessage(waitingOnPodsMessage))
+				}
+				_, _ = r.updateStatus(ctx, r.Status(), hc, statusOptions().
 					withMessage(waitingOnPodsMessage))
+				// Return empty result so the main reconcile loop advances to
+				// ensurePodsExist and creates the missing pods. Skip the deletion
+				// loop below — we don't want to reduce pod count further while
+				// already short.
+				return reconcile.Result{}, nil
 			}
 		}
 
