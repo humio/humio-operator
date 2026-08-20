@@ -1830,6 +1830,13 @@ func (r *HumioClusterReconciler) ensureService(ctx context.Context, hc *humiov1a
 		return nil
 	}
 
+	// If a workload service owns this name, skip per-pool service management
+	for _, ws := range hc.Spec.WorkloadServices {
+		if workloadTypeServiceName(hc.Name, ws.Name) == hnp.GetNodePoolName() {
+			return nil
+		}
+	}
+
 	r.Log.Info("ensuring service")
 	existingService, err := kubernetes.GetService(ctx, r, hnp.GetNodePoolName(), hnp.GetNamespace())
 	service := ConstructService(hnp)
@@ -1860,6 +1867,13 @@ func (r *HumioClusterReconciler) ensurePoolHeadlessService(ctx context.Context, 
 	}
 
 	serviceName := poolHeadlessServiceName(hnp.GetNodePoolName())
+
+	// If a workload headless service owns this name, skip per-pool headless management
+	for _, ws := range hc.Spec.WorkloadServices {
+		if workloadTypeHeadlessServiceName(hc.Name, ws.Name) == serviceName {
+			return nil
+		}
+	}
 
 	if !hnp.NodePoolServiceEnabled() {
 		existingService, err := kubernetes.GetService(ctx, r, serviceName, hnp.GetNamespace())
@@ -1944,6 +1958,66 @@ func (r *HumioClusterReconciler) ensureInternalServiceExists(ctx context.Context
 		}
 	}
 	return nil
+}
+
+func (r *HumioClusterReconciler) ensureWorkloadLabels(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
+	if len(hc.Spec.WorkloadServices) == 0 {
+		return nil
+	}
+	hnps := getHumioNodePoolManagers(hc)
+	for _, hnp := range hnps.Items {
+		if !hnp.workloadServicesEnabled {
+			continue
+		}
+		desiredLabels := make(map[string]string)
+		for _, wt := range hnp.GetWorkloadTypes() {
+			desiredLabels[kubernetes.WorkloadTypeLabelPrefix+wt] = "true"
+		}
+		pods, err := kubernetes.ListPods(ctx, r, hnp.GetNamespace(), client.MatchingLabels(hnp.GetNodePoolLabels()))
+		if err != nil {
+			return fmt.Errorf("list pods for pool %s: %w", hnp.GetNodePoolName(), err)
+		}
+		for i := range pods {
+			pod := &pods[i]
+			if !podNeedsWorkloadLabelUpdate(pod, desiredLabels) {
+				continue
+			}
+			patch := client.MergeFrom(pod.DeepCopy())
+			if pod.Labels == nil {
+				pod.Labels = make(map[string]string)
+			}
+			for k, v := range desiredLabels {
+				pod.Labels[k] = v
+			}
+			for k := range pod.Labels {
+				if len(k) > len(kubernetes.WorkloadTypeLabelPrefix) &&
+					k[:len(kubernetes.WorkloadTypeLabelPrefix)] == kubernetes.WorkloadTypeLabelPrefix &&
+					desiredLabels[k] == "" {
+					delete(pod.Labels, k)
+				}
+			}
+			if err := r.Patch(ctx, pod, patch); err != nil {
+				return fmt.Errorf("patch workload labels on pod %s: %w", pod.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func podNeedsWorkloadLabelUpdate(pod *corev1.Pod, desired map[string]string) bool {
+	for k, v := range desired {
+		if pod.Labels[k] != v {
+			return true
+		}
+	}
+	for k := range pod.Labels {
+		if len(k) > len(kubernetes.WorkloadTypeLabelPrefix) &&
+			k[:len(kubernetes.WorkloadTypeLabelPrefix)] == kubernetes.WorkloadTypeLabelPrefix &&
+			desired[k] == "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *HumioClusterReconciler) ensureWorkloadTypeServices(ctx context.Context, hc *humiov1alpha1.HumioCluster) error {
@@ -3331,6 +3405,7 @@ func (r *HumioClusterReconciler) verifyHumioClusterConfigurationIsValid(ctx cont
 		r.ensureLicenseIsValid,
 		r.ensureHeadlessServiceExists,
 		r.ensureInternalServiceExists,
+		r.ensureWorkloadLabels,
 		r.ensureWorkloadTypeServices,
 		r.ensureWorkloadTypeHeadlessServices,
 		r.cleanupUnusedWorkloadTypeServices,
