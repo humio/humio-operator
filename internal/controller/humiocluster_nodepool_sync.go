@@ -334,8 +334,17 @@ func forwardSyncNodeCount(ctx context.Context, c client.Client, shadow *humiov1a
 	if !isExplicitOverride(parentNodeCount) {
 		return nil
 	}
-	shadow.Spec.NodeCount = *parentNodeCount
-	if err := c.Update(ctx, shadow); err != nil {
+
+	shadowKey := types.NamespacedName{Name: shadow.Name, Namespace: shadow.Namespace}
+	err := retry.RetryOnConflict(retry.DefaultBackoff, func() error {
+		freshShadow := &humiov1alpha1.HumioNodePool{}
+		if err := c.Get(ctx, shadowKey, freshShadow); err != nil {
+			return err
+		}
+		freshShadow.Spec.NodeCount = *parentNodeCount
+		return c.Update(ctx, freshShadow)
+	})
+	if err != nil {
 		return fmt.Errorf("forward-sync nodeCount failed for pool %s: %w", shadow.Name, err)
 	}
 	return nil
@@ -347,8 +356,17 @@ func forwardSyncAutoscaling(ctx context.Context, c client.Client, shadow *humiov
 	if reflect.DeepEqual(shadow.Spec.Autoscaling, parentAutoscaling) {
 		return nil
 	}
-	shadow.Spec.Autoscaling = parentAutoscaling
-	if err := c.Update(ctx, shadow); err != nil {
+
+	shadowKey := types.NamespacedName{Name: shadow.Name, Namespace: shadow.Namespace}
+	err := retry.RetryOnConflict(retry.DefaultBackoff, func() error {
+		freshShadow := &humiov1alpha1.HumioNodePool{}
+		if err := c.Get(ctx, shadowKey, freshShadow); err != nil {
+			return err
+		}
+		freshShadow.Spec.Autoscaling = parentAutoscaling
+		return c.Update(ctx, freshShadow)
+	})
+	if err != nil {
 		return fmt.Errorf("forward-sync autoscaling failed for pool %s: %w", shadow.Name, err)
 	}
 	return nil
