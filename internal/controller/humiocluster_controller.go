@@ -110,7 +110,7 @@ const (
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles,verbs=get;list;watch;create;update;patch
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterrolebindings,verbs=get;list;watch;create;update;patch
 // +kubebuilder:rbac:groups=networking.k8s.io,resources=ingresses,verbs=create;delete;get;list;patch;update;watch
-// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=create;get;list;patch;update;watch
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=create;delete;get;list;patch;update;watch
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -218,6 +218,13 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
+	// Arm eviction-protection PDBs before pod deletion so voluntary evictions are
+	// blocked throughout the maintenance window. No-op when the feature is disabled.
+	if err := r.reconcileEvictionProtectionPDBsAddOnly(ctx, hc, humioNodePools); err != nil {
+		return r.updateStatus(ctx, r.Status(), hc, statusOptions().
+			withMessage(err.Error()))
+	}
+
 	// ensure pods that does not run the desired version or config gets deleted and update state accordingly
 	for _, pool := range humioNodePools.Items {
 		if r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
@@ -226,6 +233,13 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 				return result, err
 			}
 		}
+	}
+
+	// Release eviction-protection PDBs after pod deletion so voluntary evictions
+	// resume only once the operator has finished the current wave of pod work.
+	if err := r.reconcileEvictionProtectionPDBsRemove(ctx, hc, humioNodePools); err != nil {
+		return r.updateStatus(ctx, r.Status(), hc, statusOptions().
+			withMessage(err.Error()))
 	}
 
 	// create various k8s objects, e.g. Issuer, Certificate, ConfigMap, Ingress, Service, ServiceAccount, ClusterRole, ClusterRoleBinding

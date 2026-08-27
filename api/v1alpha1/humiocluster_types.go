@@ -384,6 +384,28 @@ type HumioOperatorFeatureFlags struct {
 	// Default: false
 	// +kubebuilder:default=false
 	EnableIndependentHumioNodePools bool `json:"enableIndependentHumioNodePools,omitempty"`
+	// EnableEvictionProtectionDuringMaintenance blocks voluntary evictions of Humio pods
+	// (by Karpenter consolidation, cluster-autoscaler, or manual drains) during upgrades
+	// and restarts. When enabled, the operator creates a restrictive PodDisruptionBudget
+	// per node pool whenever the cluster is not fully stable and removes it once every
+	// node pool returns to Running. The mechanism is autoscaler-agnostic (vanilla
+	// Kubernetes PDBs).
+	//
+	// Safety valve: if the cluster does not return to Running within 2 hours, the PDB
+	// is automatically relaxed (a Warning Event is recorded on the HumioCluster) so a
+	// wedged cluster does not permanently block eviction across the underlying nodes.
+	//
+	// Interaction with spec.podDisruptionBudget: independent. Both PDBs target the same
+	// pods; Kubernetes enforces the most restrictive across all matching PDBs.
+	//
+	// Interaction with aggressive pod-cycling features (e.g. expireAfter): while
+	// enabled, this feature keeps the PDB active whenever any pool is unstable.
+	// Combined with short-cadence pod cycling, voluntary evictions may be effectively
+	// disabled cluster-wide. Consider both features' cadence together.
+	//
+	// Default: false
+	// +kubebuilder:default=false
+	EnableEvictionProtectionDuringMaintenance bool `json:"enableEvictionProtectionDuringMaintenance,omitempty"`
 }
 
 // HumioNodePoolFeatures is used to toggle certain features that are specific instance of HumioNodeSpec. This means
