@@ -4325,6 +4325,14 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+              expireAfter:
+                description: ExpireAfter is the maximum pod lifetime; pods older than
+                  this are cycled using MaxUnavailable/MinReadySeconds/zone-awareness
+                  safety gates. Uses Go duration format (e.g. "24h").
+                type: string
+                x-kubernetes-validations:
+                - message: expireAfter must be at least 1h
+                  rule: duration(self) >= duration('1h')
               extraHumioVolumeMounts:
                 description: ExtraHumioVolumeMounts is the list of additional volume
                   mounts that will be added to the Humio container
@@ -12129,6 +12137,14 @@ spec:
                                 x-kubernetes-map-type: atomic
                             type: object
                           type: array
+                        expireAfter:
+                          description: ExpireAfter is the maximum pod lifetime; pods
+                            older than this are cycled using MaxUnavailable/MinReadySeconds/zone-awareness
+                            safety gates. Uses Go duration format (e.g. "24h").
+                          type: string
+                          x-kubernetes-validations:
+                          - message: expireAfter must be at least 1h
+                            rule: duration(self) >= duration('1h')
                         extraHumioVolumeMounts:
                           description: ExtraHumioVolumeMounts is the list of additional
                             volume mounts that will be added to the Humio container
@@ -20116,6 +20132,12 @@ spec:
                   description: HumioPodStatus shows the status of individual humio
                     pods
                   properties:
+                    expiresAt:
+                      description: ExpiresAt is the time at which this pod becomes
+                        eligible for expiry-based cycling. Only set when expireAfter
+                        is configured.
+                      format: date-time
+                      type: string
                     nodeId:
                       description: |-
                         NodeId used to refer to the value of the BOOTSTRAP_HOST_ID environment variable for a Humio instance.

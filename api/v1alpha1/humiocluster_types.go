@@ -368,6 +368,10 @@ type HumioNodeSpec struct {
 	// Set to false to opt out of per-pool service creation once workload-type aggregate services are in place.
 	// +kubebuilder:validation:Optional
 	EnableNodePoolService *bool `json:"enableNodePoolService,omitempty"`
+
+	// ExpireAfter is the maximum pod lifetime; pods older than this are cycled using MaxUnavailable/MinReadySeconds/zone-awareness safety gates. Uses Go duration format (e.g. "24h").
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1h')",message="expireAfter must be at least 1h"
+	ExpireAfter *metav1.Duration `json:"expireAfter,omitempty"`
 }
 
 // HumioOperatorFeatureFlags contains feature flags applied to the Humio operator.
@@ -670,6 +674,9 @@ type HumioPodStatus struct {
 	NodeId int `json:"nodeId,omitempty"`
 	// NodeName is the name of the Kubernetes worker node where this pod is currently running
 	NodeName string `json:"nodeName,omitempty"`
+	// ExpiresAt is the time at which this pod becomes eligible for expiry-based cycling. Only set when expireAfter is configured.
+	// +optional
+	ExpiresAt *metav1.Time `json:"expiresAt,omitempty"`
 }
 
 // HumioLicenseStatus shows the status of Humio license

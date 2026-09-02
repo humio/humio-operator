@@ -21,11 +21,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
@@ -68,6 +70,8 @@ type HumioClusterReconciler struct {
 
 	// stalenessCounters tracks consecutive shadow read failures
 	stalenessCounters *stalenessCounter
+
+	lastEviction sync.Map
 }
 
 type ctxHumioClusterPoolFunc func(context.Context, *humiov1alpha1.HumioCluster, *HumioNodePool) error
@@ -84,6 +88,15 @@ const (
 	humioVersionMinimumForReliableDownscaling = "1.173.0"
 
 	fieldManagerOperatorManagedName = "humio-operator"
+
+	// expireAfterRequeueFloor is the minimum requeue interval after an expireAfter deletion.
+	expireAfterRequeueFloor = 30 * time.Second
+
+	// expireAfterSkip* are the reason label values for ExpireAfterSkipsTotal.
+	expireAfterSkipOnDeleteStrategy  = "on_delete_strategy"
+	expireAfterSkipClusterNotRunning = "cluster_not_running"
+	expireAfterSkipMinReadyThrottle  = "min_ready_throttle"
+	expireAfterSkipWaitingOnPods     = "waiting_on_pods"
 )
 
 // +kubebuilder:rbac:groups=core.humio.com,resources=humioclusters,verbs=get;list;watch;create;update;patch;delete
@@ -330,6 +343,25 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
+	// ensure pods that have exceeded their expireAfter duration are deleted
+	var minRequeue time.Duration
+	var firstExpireErr error
+	for _, pool := range humioNodePools.Items {
+		if !r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
+			continue
+		}
+		result, err := r.ensureExpiredPodsAreDeleted(ctx, hc, pool)
+		if err != nil && firstExpireErr == nil {
+			firstExpireErr = err
+		}
+		if result.RequeueAfter > 0 && (minRequeue == 0 || result.RequeueAfter < minRequeue) {
+			minRequeue = result.RequeueAfter
+		}
+	}
+	if firstExpireErr != nil {
+		return reconcile.Result{}, firstExpireErr
+	}
+
 	// patch the pods with managedFields
 	for _, pool := range humioNodePools.Filter(NodePoolFilterHasNode) {
 		if r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
@@ -423,6 +455,12 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	r.Log.Info("done reconciling")
+	if minRequeue > MaximumMinReadyRequeue {
+		minRequeue = MaximumMinReadyRequeue
+	}
+	if minRequeue > 0 {
+		return reconcile.Result{RequeueAfter: minRequeue}, nil
+	}
 	return r.updateStatus(
 		ctx,
 		r.Status(),
@@ -4347,4 +4385,197 @@ func equalExportsStatus(a, b []humiov1alpha1.HumioTelemetryResourceStatus) bool 
 	}
 
 	return true
+}
+func podExpireJitter(podName string, maxAge time.Duration) time.Duration {
+	const maxJitterCap = time.Hour
+	maxJitter := maxAge / 10
+	if maxJitter > maxJitterCap {
+		maxJitter = maxJitterCap
+	}
+	if maxJitter <= 0 {
+		return 0
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(podName))
+	capped := h.Sum64() >> 1
+	return time.Duration(int64(capped) % int64(maxJitter)) //nolint:gosec // G115: capped ≤ math.MaxInt64 after >> 1
+}
+
+func classifyExpiredPods(foundPodList []corev1.Pod, maxAge time.Duration, now time.Time) (expired []corev1.Pod, nearestExpiry time.Duration, nearestSet bool) {
+	for _, pod := range foundPodList {
+		if pod.DeletionTimestamp != nil {
+			continue
+		}
+		expiresAt := podExpiresAt(pod, maxAge)
+		if now.After(expiresAt) {
+			expired = append(expired, pod)
+		} else {
+			remaining := expiresAt.Sub(now)
+			if !nearestSet || remaining < nearestExpiry {
+				nearestExpiry = remaining
+				nearestSet = true
+			}
+		}
+	}
+	return
+}
+
+func (r *HumioClusterReconciler) zoneFilterExpiredPods(ctx context.Context, expiredPods []corev1.Pod) ([]corev1.Pod, error) {
+	if expiredPods[0].Spec.NodeName == "" {
+		return nil, nil // signal: requeue needed
+	}
+	var filtered []corev1.Pod
+	targetZoneSet := false
+	targetZone := ""
+	for _, pod := range expiredPods {
+		if pod.Spec.NodeName == "" {
+			continue
+		}
+		zone, err := kubernetes.GetZoneForNodeName(ctx, r, pod.Spec.NodeName)
+		if err != nil {
+			return nil, err
+		}
+		if !targetZoneSet {
+			targetZone = zone
+			targetZoneSet = true
+		}
+		if zone == targetZone {
+			filtered = append(filtered, pod)
+		}
+	}
+	return filtered, nil
+}
+
+// podExpiresAt is the single source of truth for expiry time; used by both status reporting and eviction to keep them in sync.
+func podExpiresAt(pod corev1.Pod, expireAfter time.Duration) time.Time {
+	return pod.CreationTimestamp.Add(expireAfter + podExpireJitter(pod.Name, expireAfter))
+}
+
+func (r *HumioClusterReconciler) ensureExpiredPodsAreDeleted(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) (reconcile.Result, error) {
+	emptyResult := reconcile.Result{}
+
+	// Throttle key includes namespace so same-named pools in different namespaces don't collide.
+	ns := hnp.GetNamespace()
+	poolName := hnp.GetNodePoolName()
+	throttleKey := ns + "/" + poolName
+
+	expireAfter := hnp.GetExpireAfter()
+	if expireAfter == nil {
+		r.lastEviction.Delete(throttleKey)
+		NextPodExpiryTimestampSeconds.DeleteLabelValues(ns, poolName)
+		return emptyResult, nil
+	}
+
+	if hnp.GetUpdateStrategy().Type == humiov1alpha1.HumioClusterUpdateStrategyOnDelete {
+		r.Log.Info("skipping expireAfter: update strategy is OnDelete")
+		ExpireAfterSkipsTotal.WithLabelValues(ns, poolName, expireAfterSkipOnDeleteStrategy).Inc()
+		return emptyResult, nil
+	}
+
+	if hc.Status.State != humiov1alpha1.HumioClusterStateRunning {
+		r.Log.Info(fmt.Sprintf("skipping expireAfter: cluster state is %s, not Running", hc.Status.State))
+		ExpireAfterSkipsTotal.WithLabelValues(ns, poolName, expireAfterSkipClusterNotRunning).Inc()
+		return emptyResult, nil
+	}
+
+	// Throttle entry: skip if MinReadySeconds hasn't elapsed since last delete to prevent cache-race double-deletes.
+	minReady := time.Duration(hnp.GetUpdateStrategy().MinReadySeconds) * time.Second
+	if v, ok := r.lastEviction.Load(throttleKey); ok {
+		if wait := minReady - time.Since(v.(time.Time)); wait > 0 {
+			ExpireAfterSkipsTotal.WithLabelValues(ns, poolName, expireAfterSkipMinReadyThrottle).Inc()
+			return reconcile.Result{RequeueAfter: wait}, nil
+		}
+	}
+
+	foundPodList, err := kubernetes.ListPods(ctx, r, ns, hnp.GetNodePoolLabels())
+	if err != nil {
+		return emptyResult, r.logErrorAndReturn(err, "failed to list pods for expireAfter check")
+	}
+
+	podsStatus, err := r.getPodsStatus(ctx, hc, hnp, foundPodList)
+	if err != nil {
+		return emptyResult, r.logErrorAndReturn(err, "failed to get pod status for expireAfter check")
+	}
+
+	// waitingOnPods() returns false when unschedulable/evicted pods exist, which would let expireAfter delete healthy pods on top of a degraded pool — gate on the stricter "all ready AND no bad-state pods" invariant instead.
+	if podsStatus.readyCount < podsStatus.nodeCount ||
+		podsStatus.notReadyCount > 0 ||
+		podsStatus.haveUnschedulablePodsOrPodsWithBadStatusConditions() ||
+		podsStatus.foundEvictedPodsOrPodsWithOrpahanedPVCs() {
+		r.Log.Info("skipping expireAfter check because pool is not fully healthy",
+			"readyCount", podsStatus.readyCount,
+			"nodeCount", podsStatus.nodeCount,
+			"notReadyCount", podsStatus.notReadyCount)
+		ExpireAfterSkipsTotal.WithLabelValues(ns, poolName, expireAfterSkipWaitingOnPods).Inc()
+		return emptyResult, nil
+	}
+
+	now := time.Now()
+	maxAge := expireAfter.Duration
+	expiredPods, nearestExpiry, nearestExpirySet := classifyExpiredPods(foundPodList, maxAge, now)
+
+	// Update gauge every path; clear to 0 when no future expiry (active cycling or unconfigured).
+	if nearestExpirySet {
+		NextPodExpiryTimestampSeconds.WithLabelValues(ns, poolName).Set(float64(now.Add(nearestExpiry).Unix()))
+	} else {
+		NextPodExpiryTimestampSeconds.WithLabelValues(ns, poolName).Set(0)
+	}
+
+	if len(expiredPods) == 0 {
+		if nearestExpirySet && nearestExpiry > 0 {
+			r.Log.Info(fmt.Sprintf("no expired pods found, next expiry in %s", nearestExpiry))
+			return reconcile.Result{RequeueAfter: nearestExpiry}, nil
+		}
+		return emptyResult, nil
+	}
+
+	// Sort by effective expiry (creation + expireAfter + jitter) so jitter doesn't flip deletion order.
+	sort.Slice(expiredPods, func(i, j int) bool {
+		return podExpiresAt(expiredPods[i], maxAge).Before(podExpiresAt(expiredPods[j], maxAge))
+	})
+
+	if *hnp.GetUpdateStrategy().EnableZoneAwareness && !helpers.UseEnvtest() {
+		filtered, err := r.zoneFilterExpiredPods(ctx, expiredPods)
+		if err != nil {
+			return emptyResult, r.logErrorAndReturn(err, "unable to fetch zone for expired pod")
+		}
+		if filtered == nil {
+			r.Log.Info("oldest expired pod has no NodeName yet, deferring zone-aware selection", "pod", expiredPods[0].Name)
+			return reconcile.Result{RequeueAfter: 10 * time.Second}, nil
+		}
+		expiredPods = filtered
+	}
+
+	deletionBudget := podsStatus.scaledMaxUnavailableMinusNotReadyDueToMinReadySeconds()
+
+	// Create eviction-protection PDB before deleting (isClusterStable()=true here, so add-only pass skipped it). r.Delete bypasses PDB admission.
+	if hc.Spec.OperatorFeatureFlags.EnableEvictionProtectionDuringMaintenance && deletionBudget > 0 && len(expiredPods) > 0 {
+		if err := r.ensureEvictionProtectionPDBExists(ctx, hc, hnp); err != nil {
+			return emptyResult, r.logErrorAndReturn(err, "failed to create eviction-protection PDB before expireAfter eviction")
+		}
+	}
+
+	for i := 0; i < deletionBudget && i < len(expiredPods); i++ {
+		pod := expiredPods[i]
+		podAge := now.Sub(pod.CreationTimestamp.Time)
+		r.Log.Info(fmt.Sprintf("deleting expired pod %s (age=%s, expireAfter=%s)", pod.Name, podAge.Truncate(time.Second), maxAge))
+		if err = r.Delete(ctx, &pod); err != nil {
+			return r.updateStatus(ctx, r.Status(), hc, statusOptions().
+				withMessage(r.logErrorAndReturn(err, fmt.Sprintf("could not delete expired pod %s", pod.Name)).Error()))
+		}
+		PodDeletionsTotal.WithLabelValues(ns, poolName).Inc()
+		r.lastEviction.Store(throttleKey, time.Now())
+	}
+
+	// Requeue at MinReadySeconds; shorter races the controller-runtime cache
+	// and lets another delete slip through before the previous one is observed.
+	// Floor at expireAfterRequeueFloor so a pool configured with MinReadySeconds=0
+	// still gets a follow-up scan when more pods remain expired beyond deletionBudget
+	// (otherwise controller-runtime treats RequeueAfter=0 as "no requeue" and
+	// progress stalls until an unrelated watch event fires).
+	requeueAfter := time.Duration(hnp.GetUpdateStrategy().MinReadySeconds) * time.Second
+	if requeueAfter < expireAfterRequeueFloor {
+		requeueAfter = expireAfterRequeueFloor
+	}
+	return reconcile.Result{RequeueAfter: requeueAfter}, nil
 }

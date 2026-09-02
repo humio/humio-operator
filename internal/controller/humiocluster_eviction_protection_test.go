@@ -14,16 +14,27 @@ limitations under the License.
 package controller
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/go-logr/logr"
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
+	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 func TestIsClusterStable(t *testing.T) {
-	r := &HumioClusterReconciler{}
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	r := &HumioClusterReconciler{
+		Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
+		Log:    logr.Discard(),
+	}
 
 	type poolFixture struct {
 		name      string
@@ -143,12 +154,49 @@ func TestIsClusterStable(t *testing.T) {
 				nodePoolList.Add(pool)
 			}
 
-			got := r.isClusterStable(hc, nodePoolList)
+			got := r.isClusterStable(context.Background(), hc, nodePoolList)
 			if got != tt.want {
 				t.Errorf("isClusterStable() = %v, want %v", got, tt.want)
 			}
 		})
 	}
+
+	// DeletionTimestamp case: cluster Running, all pools Running, but a pod is terminating.
+	t.Run("cluster Running but pod has DeletionTimestamp set", func(t *testing.T) {
+		now := metav1.Now()
+		nc := int32(3)
+		pool := &HumioNodePool{
+			clusterName:   "test-cluster",
+			nodePoolName:  "test-cluster",
+			namespace:     "default",
+			state:         humiov1alpha1.HumioClusterStateRunning,
+			humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: &nc},
+		}
+		terminatingPod := &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:              "test-cluster-core-abc",
+				Namespace:         "default",
+				DeletionTimestamp: &now,
+				Finalizers:        []string{"test"},
+				Labels:            pool.GetNodePoolLabels(),
+			},
+		}
+		scheme2 := runtime.NewScheme()
+		require.NoError(t, corev1.AddToScheme(scheme2))
+		require.NoError(t, humiov1alpha1.AddToScheme(scheme2))
+		r2 := &HumioClusterReconciler{
+			Client: fake.NewClientBuilder().WithScheme(scheme2).WithObjects(terminatingPod).Build(),
+			Log:    logr.Discard(),
+		}
+		hc := &humiov1alpha1.HumioCluster{
+			ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
+			Status:     humiov1alpha1.HumioClusterStatus{State: humiov1alpha1.HumioClusterStateRunning},
+		}
+		var nodePoolList HumioNodePoolList
+		nodePoolList.Add(pool)
+		got := r2.isClusterStable(context.Background(), hc, nodePoolList)
+		require.False(t, got, "cluster should be unstable when a pod has DeletionTimestamp set")
+	})
 }
 
 func TestEvictionProtectionPDBName(t *testing.T) {
