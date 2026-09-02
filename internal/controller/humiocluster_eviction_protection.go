@@ -60,8 +60,11 @@ func evictionProtectionPDBName(hnp *HumioNodePool) string {
 	return fmt.Sprintf("%s%s", hnp.GetNodePoolName(), evictionProtectionPDBSuffix)
 }
 
-// isClusterStable reports whether the cluster and every non-empty node pool are Running.
-func (r *HumioClusterReconciler) isClusterStable(hc *humiov1alpha1.HumioCluster, humioNodePools HumioNodePoolList) bool {
+// isClusterStable reports whether the cluster and every non-empty node pool are Running
+// and no pods are currently terminating. The terminating-pods check ensures the
+// eviction-protection PDB is created during expireAfter cycling even though the cluster
+// state stays Running throughout the cycle.
+func (r *HumioClusterReconciler) isClusterStable(ctx context.Context, hc *humiov1alpha1.HumioCluster, humioNodePools HumioNodePoolList) bool {
 	if hc.Status.State != humiov1alpha1.HumioClusterStateRunning {
 		return false
 	}
@@ -69,6 +72,17 @@ func (r *HumioClusterReconciler) isClusterStable(hc *humiov1alpha1.HumioCluster,
 	for _, pool := range humioNodePools.Filter(NodePoolFilterHasNode) {
 		if pool.GetState() != humiov1alpha1.HumioClusterStateRunning {
 			return false
+		}
+		// Unstable if any pod is terminating; err on the side of caution on list failure.
+		pods, err := kubernetes.ListPods(ctx, r, pool.GetNamespace(), pool.GetNodePoolLabels())
+		if err != nil {
+			r.Log.Error(err, "failed to list pods for stability check; treating as unstable", "nodePool", pool.GetNodePoolName())
+			return false
+		}
+		for _, pod := range pods {
+			if pod.DeletionTimestamp != nil {
+				return false
+			}
 		}
 	}
 
@@ -188,7 +202,7 @@ func (r *HumioClusterReconciler) reconcileEvictionProtectionPDBsAddOnly(ctx cont
 		return nil
 	}
 
-	if r.isClusterStable(hc, humioNodePools) {
+	if r.isClusterStable(ctx, hc, humioNodePools) {
 		return nil
 	}
 
@@ -213,7 +227,7 @@ func (r *HumioClusterReconciler) reconcileEvictionProtectionPDBsAddOnly(ctx cont
 // Warning for TTL expiry).
 func (r *HumioClusterReconciler) reconcileEvictionProtectionPDBsRemove(ctx context.Context, hc *humiov1alpha1.HumioCluster, humioNodePools HumioNodePoolList) error {
 	featureEnabled := hc.Spec.OperatorFeatureFlags.EnableEvictionProtectionDuringMaintenance
-	clusterStable := r.isClusterStable(hc, humioNodePools)
+	clusterStable := r.isClusterStable(ctx, hc, humioNodePools)
 	onlyExpired := featureEnabled && !clusterStable
 
 	for _, pool := range humioNodePools.Filter(NodePoolFilterHasNode) {
@@ -254,6 +268,7 @@ func (r *HumioClusterReconciler) reconcileEvictionProtectionPDBsRemove(ctx conte
 			r.Recorder.Eventf(hc, corev1.EventTypeWarning, evictionProtectionTTLExpiredReason,
 				"PodDisruptionBudget %q neutered (maxUnavailable=100%%) after TTL %s expired; cluster state=%s; voluntary evictions re-enabled — investigate cluster health",
 				pdbName, evictionProtectionPDBTTL.String(), hc.Status.State)
+			EvictionProtectionPDBTTLExpiredTotal.WithLabelValues(pool.GetNamespace(), pool.GetNodePoolName()).Inc()
 			continue
 		}
 
