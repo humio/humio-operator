@@ -35,11 +35,11 @@ var (
 	// ShadowStaleness tracks consecutive shadow read failures per pool.
 	ShadowStaleness *prometheus.GaugeVec
 
-	// PodDeletionsTotal counts pods deleted by the expireAfter cycling mechanism.
+	// ExpireAfterDeletionsTotal counts pods deleted by the expireAfter cycling mechanism.
 	// The operator uses a direct DELETE (not the Eviction subresource) to avoid
 	// self-blocking on the operator-managed eviction-protection PDB, so this
 	// counter reflects deletes, not evictions.
-	PodDeletionsTotal *prometheus.CounterVec
+	ExpireAfterDeletionsTotal *prometheus.CounterVec
 
 	// NextPodExpiryTimestampSeconds is the Unix timestamp at which the next pod in a pool becomes eligible for expiry-based cycling.
 	NextPodExpiryTimestampSeconds *prometheus.GaugeVec
@@ -58,7 +58,7 @@ func init() {
 			Help:    "Duration of reconcile operations in seconds",
 			Buckets: prometheus.DefBuckets,
 		},
-		[]string{"controller", "pool"},
+		[]string{"namespace", "controller", "pool"},
 	)
 
 	ShadowReadFailuresTotal = prometheus.NewCounterVec(
@@ -66,7 +66,7 @@ func init() {
 			Name: "humio_operator_shadow_read_failures_total",
 			Help: "Total number of shadow node pool read failures",
 		},
-		[]string{"pool", "error_type"},
+		[]string{"namespace", "pool", "error_type"},
 	)
 
 	NodeCountUpdates = prometheus.NewCounterVec(
@@ -74,7 +74,7 @@ func init() {
 			Name: "humio_operator_nodecount_updates_total",
 			Help: "Count of nodeCount updates by source (hpa/spec/default) and clamp status",
 		},
-		[]string{"pool", "source", "clamped"},
+		[]string{"namespace", "pool", "source", "clamped"},
 	)
 
 	ShadowStaleness = prometheus.NewGaugeVec(
@@ -82,12 +82,12 @@ func init() {
 			Name: "humio_operator_shadow_staleness_consecutive",
 			Help: "Consecutive shadow read failures (real-time staleness indicator)",
 		},
-		[]string{"pool"},
+		[]string{"namespace", "pool"},
 	)
 
-	PodDeletionsTotal = prometheus.NewCounterVec(
+	ExpireAfterDeletionsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "humio_operator_pod_deletions_total",
+			Name: "humio_operator_expire_after_deletions_total",
 			Help: "Total pods deleted by the expireAfter cycling mechanism (direct DELETE; not the Eviction subresource)",
 		},
 		[]string{"namespace", "pool"},
@@ -122,7 +122,7 @@ func init() {
 		ShadowReadFailuresTotal,
 		NodeCountUpdates,
 		ShadowStaleness,
-		PodDeletionsTotal,
+		ExpireAfterDeletionsTotal,
 		NextPodExpiryTimestampSeconds,
 		EvictionProtectionPDBTTLExpiredTotal,
 		ExpireAfterSkipsTotal,

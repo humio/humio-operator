@@ -4563,7 +4563,7 @@ func (r *HumioClusterReconciler) ensureExpiredPodsAreDeleted(ctx context.Context
 			return r.updateStatus(ctx, r.Status(), hc, statusOptions().
 				withMessage(r.logErrorAndReturn(err, fmt.Sprintf("could not delete expired pod %s", pod.Name)).Error()))
 		}
-		PodDeletionsTotal.WithLabelValues(ns, poolName).Inc()
+		ExpireAfterDeletionsTotal.WithLabelValues(ns, poolName).Inc()
 		r.lastEviction.Store(throttleKey, time.Now())
 	}
 

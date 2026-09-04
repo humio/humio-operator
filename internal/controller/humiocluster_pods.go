@@ -1248,7 +1248,7 @@ func (r *HumioClusterReconciler) getPodStatusList(ctx context.Context, hc *humio
 				NodeName: nodeName,
 			}
 			if expireAfter := pool.GetExpireAfter(); expireAfter != nil {
-				expiresAt := metav1.NewTime(pod.CreationTimestamp.Add(expireAfter.Duration))
+				expiresAt := metav1.NewTime(podExpiresAt(pod, expireAfter.Duration))
 				podStatus.ExpiresAt = &expiresAt
 			}
 			if pool.PVCsEnabled() {
