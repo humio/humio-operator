@@ -85,7 +85,7 @@ The following Prometheus metrics are exported by the operator when `expireAfter`
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `humio_operator_pod_deletions_total` | Counter | `namespace`, `pool` | Total pods deleted by the expireAfter cycling mechanism (direct DELETE; not the Eviction subresource) |
+| `humio_operator_expire_after_deletions_total` | Counter | `namespace`, `pool` | Total pods deleted by the expireAfter cycling mechanism (direct DELETE; not the Eviction subresource) |
 | `humio_operator_next_pod_expiry_seconds` | Gauge | `namespace`, `pool` | Unix timestamp of the next pod expiry in a pool (0 if expireAfter not set or all pods currently expired) |
 | `humio_operator_expire_after_skips_total` | Counter | `namespace`, `pool`, `reason` | Reconciles where cycling was skipped. `reason` ∈ {`on_delete_strategy`, `cluster_not_running`, `min_ready_throttle`, `waiting_on_pods`}. Primary diagnostic for stalled cycling. |
 | `humio_operator_eviction_protection_pdb_ttl_expired_total` | Counter | `namespace`, `pool` | Safety-valve fired: the operator's eviction-protection PDB was removed after TTL because the cluster remained unstable. A non-zero rate here means a cluster is wedged. |
@@ -96,7 +96,7 @@ All metrics carry both `namespace` and `pool` labels; two HumioClusters with the
 
 ```promql
 # Rate of pod cycling per pool
-rate(humio_operator_pod_deletions_total[1h])
+rate(humio_operator_expire_after_deletions_total[1h])
 
 # Time until next pod expires (human-readable minutes)
 (humio_operator_next_pod_expiry_seconds - time()) / 60

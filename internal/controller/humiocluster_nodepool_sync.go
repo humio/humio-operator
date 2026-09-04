@@ -328,7 +328,7 @@ func (r *HumioClusterReconciler) patchShadowNodePoolStatus(ctx context.Context, 
 func forwardSyncNodeCount(ctx context.Context, c client.Client, shadow *humiov1alpha1.HumioNodePool, parentNodeCount *int32) error {
 	start := time.Now()
 	defer func() {
-		ReconcileDurationSeconds.WithLabelValues("HumioCluster", shadow.Name).Observe(time.Since(start).Seconds())
+		ReconcileDurationSeconds.WithLabelValues(shadow.Namespace, "HumioCluster", shadow.Name).Observe(time.Since(start).Seconds())
 	}()
 
 	if !isExplicitOverride(parentNodeCount) {
@@ -387,7 +387,7 @@ func reverseSyncNodeCount(ctx context.Context, c client.Client, cluster *humiov1
 
 	clampedStr := strconv.FormatBool(clamped != desired)
 
-	NodeCountUpdates.WithLabelValues(poolName, "hpa", clampedStr).Inc()
+	NodeCountUpdates.WithLabelValues(cluster.Namespace, poolName, "hpa", clampedStr).Inc()
 
 	statusUpdated := false
 	for i := range cluster.Status.NodePoolStatus {
@@ -444,8 +444,8 @@ func reverseSyncWithStalenessTracking(ctx context.Context, c client.Client, clus
 			counter.mu.Lock()
 			counter.counts[poolName]++
 			count := counter.counts[poolName]
-			ShadowReadFailuresTotal.WithLabelValues(poolName, "not_found").Inc()
-			ShadowStaleness.WithLabelValues(poolName).Set(float64(count))
+			ShadowReadFailuresTotal.WithLabelValues(cluster.Namespace, poolName, "not_found").Inc()
+			ShadowStaleness.WithLabelValues(cluster.Namespace, poolName).Set(float64(count))
 			if count == stalenessThreshold && recorder != nil {
 				recorder.Event(cluster, "Warning", "ShadowReadStaleness", fmt.Sprintf("Shadow pool %s read failed %d consecutive times", poolName, count))
 			}
@@ -457,7 +457,7 @@ func reverseSyncWithStalenessTracking(ctx context.Context, c client.Client, clus
 	if counter != nil {
 		counter.mu.Lock()
 		counter.counts[poolName] = 0
-		ShadowStaleness.WithLabelValues(poolName).Set(0)
+		ShadowStaleness.WithLabelValues(cluster.Namespace, poolName).Set(0)
 		counter.mu.Unlock()
 	}
 
