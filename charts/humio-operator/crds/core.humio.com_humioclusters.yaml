@@ -7666,6 +7666,15 @@ spec:
                       When disabled, the operator works as before without creating HumioNodePool resources.
                       Default: false
                     type: boolean
+                  enableOrphanedResourceCleanup:
+                    default: false
+                    description: |-
+                      EnableOrphanedResourceCleanup enables automatic deletion of resources associated with
+                      node pools that have been removed from the HumioCluster spec. Resources are only deleted
+                      after all pods in the orphaned pool have been fully evicted.
+                      Only resources owned by this HumioCluster (verified via ownerReference and labels) are affected.
+                      Default: false
+                    type: boolean
                 type: object
               helperImage:
                 description: HelperImage is the desired helper container image, including
@@ -20126,6 +20135,14 @@ spec:
                 description: ObservedGeneration shows the generation of the HumioCluster
                   which was last observed
                 type: string
+              orphanedNodePools:
+                description: |-
+                  OrphanedNodePools tracks node pool names that have been removed from the spec
+                  but whose associated resources have not yet been fully cleaned up.
+                  Pools are added when orphaned pods are detected and removed after resource cleanup completes.
+                items:
+                  type: string
+                type: array
               podStatus:
                 description: PodStatus shows the status of individual humio pods
                 items:

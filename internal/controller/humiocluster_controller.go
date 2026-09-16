@@ -255,6 +255,17 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			withMessage(err.Error()))
 	}
 
+	// Fetch pods once for use by both shadow CR cleanup and orphan detection
+	humioPodList := &corev1.PodList{}
+	if err := r.List(ctx, humioPodList,
+		client.InNamespace(hc.Namespace),
+		client.MatchingLabels(kubernetes.LabelsForHumio(hc.Name)),
+	); err != nil {
+		r.Log.Error(err, "failed to list pods")
+		return reconcile.Result{}, err
+	}
+	humioPods := humioPodList.Items
+
 	// create various k8s objects, e.g. Issuer, Certificate, ConfigMap, Ingress, Service, ServiceAccount, ClusterRole, ClusterRoleBinding
 	for _, fun := range []ctxHumioClusterFunc{
 		r.ensureValidCASecret,
@@ -269,7 +280,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 					r.Log.Error(fmt.Errorf("panic in shadow node pool sync: %v", rec), "recovered from panic in ensureNodePoolResources", "component", "shadow-node-pool-sync")
 				}
 			}()
-			return r.ensureNodePoolResources(ctx, hc)
+			return r.ensureNodePoolResources(ctx, hc, humioPods)
 		},
 	} {
 		if err := fun(ctx, hc); err != nil {
@@ -424,7 +435,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	// downscale cluster if needed
 	// Feature is only available for LogScale versions >= v1.173.0
-	for _, pool := range humioNodePools.Filter(NodePoolFilterHasNode) {
+	for _, pool := range humioNodePools.Items {
 		// Check if downscaling feature flag is enabled
 		if pool.IsDownscalingFeatureEnabled() && r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
 			if result, err := r.processDownscaling(ctx, hc, pool, req); result != emptyResult || err != nil {
@@ -434,6 +445,56 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 				}
 				return result, err
 			}
+		}
+	}
+
+	// Orphan detection (runs after normal spec-driven downscaling)
+	orphanedPools := detectOrphanedPools(hc, humioPods)
+
+	// Record newly detected orphans in status for durable tracking
+	statusChanged := mergeOrphanedPoolsIntoStatus(hc, orphanedPools)
+
+	if len(orphanedPools) > 0 {
+		if statusChanged {
+			r.Log.Info("orphan pool detection", "count", len(orphanedPools), "pools", orphanedPools)
+		}
+		for _, orphanedPoolName := range orphanedPools {
+			descriptor, err := buildEphemeralDescriptor(hc, orphanedPoolName)
+			if err != nil {
+				r.Log.Error(err, "ephemeral descriptor validation failed, skipping pool", "pool", orphanedPoolName)
+				continue
+			}
+
+			// Best-effort eviction: kick off or advance eviction but never block reconciliation.
+			// The shadow CR guard clause prevents premature deletion regardless.
+			if _, err := r.processDownscaling(ctx, hc, descriptor, req); err != nil {
+				r.Log.Error(err, "orphan pool eviction attempt failed, will retry next reconcile", "pool", orphanedPoolName)
+			}
+		}
+	}
+
+	// Pools in status but no longer detected = all pods gone, ready for resource cleanup
+	readyPools := poolsReadyForCleanup(hc.Status.OrphanedNodePools, orphanedPools)
+	for _, poolName := range readyPools {
+		if hc.Spec.OperatorFeatureFlags.EnableOrphanedResourceCleanup {
+			r.Log.Info("cleaning up resources for orphaned pool", "pool", poolName, "cluster", hc.Name)
+			if err := r.cleanupOrphanedPoolResources(ctx, hc, poolName); err != nil {
+				r.Log.Error(err, "orphaned pool resource cleanup failed, will retry next reconcile", "pool", poolName)
+				continue
+			}
+			removePoolFromStatus(hc, poolName)
+			statusChanged = true
+		} else {
+			r.Log.Info("orphaned pool resources may exist but cleanup is disabled (set featureFlags.enableOrphanedResourceCleanup=true to enable)", "pool", poolName, "cluster", hc.Name)
+		}
+	}
+
+	// Set or clear condition based on remaining orphans and pending cleanup
+	conditionChanged := r.setOrphanPoolCondition(hc, orphanedPools, humioPods, readyPools)
+
+	if statusChanged || conditionChanged {
+		if err := r.Client.Status().Update(ctx, hc); err != nil {
+			return reconcile.Result{}, r.logErrorAndReturn(err, "failed to update status with orphan pool state")
 		}
 	}
 
