@@ -1372,6 +1372,21 @@ func NodePoolFilterDoesNotHaveNodes(nodePool *HumioNodePool) bool {
 	return !NodePoolFilterHasNode(nodePool)
 }
 
+// NodePoolFilterIsConfigured returns true when the pool represents user intent:
+// explicit pools from spec.NodePools (even at nodeCount 0), or the default
+// cluster-level pool when nodeCount is explicitly set or autoscaling is
+// configured. Returns false only for the phantom default pool that exists
+// because getHumioNodePoolManagers always creates one — when the user has not
+// set nodeCount and has not configured autoscaling, that pool carries no intent
+// and must be excluded from reconcile loops that create or update status entries
+// (the source of the empty-pool reconcile storm).
+func NodePoolFilterIsConfigured(nodePool *HumioNodePool) bool {
+	if nodePool.GetRawNodePoolName() != "" {
+		return true
+	}
+	return nodePool.humioNodeSpec.NodeCount != nil || nodePool.humioNodeSpec.Autoscaling != nil
+}
+
 func MergeContainerIntoPod(podSpec *corev1.PodSpec, newContainer corev1.Container) *corev1.PodSpec {
 	updatedPod := podSpec.DeepCopy()
 	found := false

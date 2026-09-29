@@ -239,7 +239,9 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	// ensure pods that does not run the desired version or config gets deleted and update state accordingly
-	for _, pool := range humioNodePools.Items {
+	// NodePoolFilterIsConfigured excludes the phantom default pool (nodeCount=nil, no autoscaling)
+	// which would otherwise fail constructPodAttachments and block reconciliation for all pools.
+	for _, pool := range humioNodePools.Filter(NodePoolFilterIsConfigured) {
 		if r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
 			result, err := r.ensureMismatchedPodsAreDeleted(ctx, hc, pool)
 			if result != emptyResult || err != nil {
@@ -357,7 +359,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	// ensure pods that have exceeded their expireAfter duration are deleted
 	var minRequeue time.Duration
 	var firstExpireErr error
-	for _, pool := range humioNodePools.Items {
+	for _, pool := range humioNodePools.Filter(NodePoolFilterIsConfigured) {
 		if !r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
 			continue
 		}
@@ -371,6 +373,13 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 	if firstExpireErr != nil {
 		return reconcile.Result{}, firstExpireErr
+	}
+
+	// remove pods from configured pools scaled to zero
+	for _, pool := range humioNodePools.Filter(NodePoolFilterIsConfigured) {
+		if result, err := r.ensureEmptyNodePoolHasNoPods(ctx, pool); result != emptyResult || err != nil {
+			return result, err
+		}
 	}
 
 	// patch the pods with managedFields
@@ -435,7 +444,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	// downscale cluster if needed
 	// Feature is only available for LogScale versions >= v1.173.0
-	for _, pool := range humioNodePools.Items {
+	for _, pool := range humioNodePools.Filter(NodePoolFilterIsConfigured) {
 		// Check if downscaling feature flag is enabled
 		if pool.IsDownscalingFeatureEnabled() && r.nodePoolAllowsMaintenanceOperations(hc, pool, humioNodePools.Items) {
 			if result, err := r.processDownscaling(ctx, hc, pool, req); result != emptyResult || err != nil {
@@ -795,7 +804,10 @@ func (r *HumioClusterReconciler) hasNoUnusedNodePoolStatus(hc *humiov1alpha1.Hum
 	for idx, poolStatus := range hc.Status.NodePoolStatus {
 		var validPool bool
 		for _, pool := range hnps.Items {
-			if poolStatus.Name == pool.GetNodePoolName() && pool.GetNodeCount() > 0 {
+			// Use NodePoolFilterIsConfigured (not GetNodeCount) to preserve status for pools
+			// explicitly set to nodeCount=0. Using GetNodeCount would strip their status entry
+			// every reconcile, triggering re-creation and blocking other pools.
+			if poolStatus.Name == pool.GetNodePoolName() && NodePoolFilterIsConfigured(pool) {
 				validPool = true
 			}
 		}
@@ -851,6 +863,11 @@ func (r *HumioClusterReconciler) validateInitialPodSpec(hnp *HumioNodePool) erro
 func (r *HumioClusterReconciler) validateNodeCount(hc *humiov1alpha1.HumioCluster, hnps []*HumioNodePool) error {
 	totalNodeCount := 0
 	for _, pool := range hnps {
+		// Exclude phantom default pool — it has no user intent and its zero count
+		// would artificially lower the total below the replication factor threshold.
+		if !NodePoolFilterIsConfigured(pool) {
+			continue
+		}
 		totalNodeCount += pool.GetNodeCount()
 	}
 
@@ -2631,6 +2648,12 @@ func (r *HumioClusterReconciler) ensureHumioServiceAccountAnnotations(ctx contex
 // nolint:gocyclo
 func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) (reconcile.Result, error) {
 	r.Log.Info("ensuring mismatching pods are deleted")
+
+	// Skip pools explicitly scaled to zero — there are no desired pods to compare against,
+	// and constructPodAttachments can fail on missing secrets, blocking sibling pools.
+	if hnp.humioNodeSpec.NodeCount != nil && *hnp.humioNodeSpec.NodeCount == 0 {
+		return reconcile.Result{}, nil
+	}
 
 	attachments, result, err := r.constructPodAttachments(ctx, hc, hnp)
 	emptyResult := reconcile.Result{}
