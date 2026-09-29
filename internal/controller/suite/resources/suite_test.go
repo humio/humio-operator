@@ -641,6 +641,32 @@ var _ = ReportAfterEach(func(specReport ginkgotypes.SpecReport) {
 	fmt.Println(string(u))
 })
 
+func cleanupK8sResource(c client.Client, obj client.Object, timeout time.Duration) {
+	cleanupCtx := context.Background()
+	err := c.Delete(cleanupCtx, obj)
+	if err != nil {
+		return
+	}
+	if timeout > 30*time.Second {
+		timeout = 30 * time.Second
+	}
+	key := client.ObjectKeyFromObject(obj)
+	fresh := obj.DeepCopyObject().(client.Object)
+	deadline := time.After(timeout)
+	ticker := time.NewTicker(suite.TestInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-deadline:
+			return
+		case <-ticker.C:
+			if k8serrors.IsNotFound(c.Get(cleanupCtx, key, fresh)) {
+				return
+			}
+		}
+	}
+}
+
 func registerSchemes(scheme *runtime.Scheme) {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(apiextensionsv1.AddToScheme(scheme))
