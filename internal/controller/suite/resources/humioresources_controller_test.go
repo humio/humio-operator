@@ -875,7 +875,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 				},
 			}
 
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "example-repository-view",
 				Filter:         "*",

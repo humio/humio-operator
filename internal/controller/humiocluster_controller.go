@@ -327,7 +327,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			if err != nil {
 				return reconcile.Result{}, err
 			}
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 	}
 
@@ -545,7 +545,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 func (r *HumioClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	// Initialize staleness counter
 	r.stalenessCounters = &stalenessCounter{counts: make(map[string]int)}
-	r.Recorder = mgr.GetEventRecorderFor("humiocluster-controller")
+	r.Recorder = mgr.GetEventRecorderFor("humiocluster-controller") //nolint:staticcheck // SA1019: GetEventRecorderFor is deprecated; migration to GetEventRecorder tracked as follow-up
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&humiov1alpha1.HumioCluster{}).
@@ -850,7 +850,7 @@ func (r *HumioClusterReconciler) ensureHumioClusterBootstrapToken(ctx context.Co
 		return reconcile.Result{}, r.logErrorAndReturn(err, "could not create bootstrap token resource")
 	}
 
-	return reconcile.Result{Requeue: true}, nil
+	return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 }
 
 func (r *HumioClusterReconciler) validateInitialPodSpec(hnp *HumioNodePool) error {
@@ -1432,7 +1432,7 @@ func (r *HumioClusterReconciler) ensureHumioClusterKeystoreSecret(ctx context.Co
 		if k8serrors.IsNotFound(err) {
 			randomPass := kubernetes.RandomString()
 			secretData := map[string][]byte{
-				"passphrase": []byte(randomPass), // TODO: do we need separate passwords for different aspects?
+				PassphraseFieldName: []byte(randomPass), // TODO: do we need separate passwords for different aspects?
 			}
 			secret := kubernetes.ConstructSecret(hc.Name, hc.Namespace, fmt.Sprintf("%s-keystore-passphrase", hc.Name), secretData, nil, nil)
 			if err := controllerutil.SetControllerReference(hc, secret, r.Scheme()); err != nil {
@@ -1882,7 +1882,7 @@ func (r *HumioClusterReconciler) ensureLicenseAndAdminToken(ctx context.Context,
 
 			r.Log.Info(fmt.Sprintf("successfully installed initial license: uid=%s expires=%s",
 				licenseUID, licenseExpiry.String()))
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 		return ctrl.Result{}, fmt.Errorf("failed to get license: %w", getErr)
 	}
@@ -1928,7 +1928,7 @@ func (r *HumioClusterReconciler) ensureLicenseAndAdminToken(ctx context.Context,
 			return reconcile.Result{}, fmt.Errorf("could not install license: %w", err)
 		}
 		r.Log.Info(fmt.Sprintf("successfully installed license: uid=%s", desiredLicenseUID))
-		return reconcile.Result{Requeue: true}, nil
+		return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -2101,7 +2101,7 @@ func (r *HumioClusterReconciler) ensureWorkloadLabels(ctx context.Context, hc *h
 		}
 		desiredLabels := make(map[string]string)
 		for _, wt := range hnp.GetWorkloadTypes() {
-			desiredLabels[kubernetes.WorkloadTypeLabelPrefix+wt] = "true"
+			desiredLabels[kubernetes.WorkloadTypeLabelPrefix+wt] = helpers.TrueStr
 		}
 		pods, err := kubernetes.ListPods(ctx, r, hnp.GetNamespace(), client.MatchingLabels(hnp.GetNodePoolLabels()))
 		if err != nil {
@@ -2699,7 +2699,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 				return result, err
 			}
 
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 		if !desiredLifecycleState.FoundVersionDifference() && desiredLifecycleState.FoundConfigurationDifference() {
 			r.Log.Info(fmt.Sprintf("changing cluster state from %s to %s with pod revision %d for node pool %s", hc.Status.State, humiov1alpha1.HumioClusterStateRestarting, hnp.GetDesiredPodRevision(), hnp.GetNodePoolName()))
@@ -2708,7 +2708,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 				return result, err
 			}
 
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 	}
 
@@ -2725,7 +2725,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 		if err != nil {
 			return reconcile.Result{}, err
 		}
-		return reconcile.Result{Requeue: true}, nil
+		return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	// we expect an annotation for the bootstrap token to be present
@@ -2767,7 +2767,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 			if err != nil {
 				return reconcile.Result{}, err
 			}
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 	}
 
@@ -2956,7 +2956,7 @@ func (r *HumioClusterReconciler) ensurePodsExist(ctx context.Context, hc *humiov
 		}
 
 		// We have created all pods. Requeue immediately even if the pods are not ready. We will check the readiness status on the next reconciliation.
-		return reconcile.Result{Requeue: true}, nil
+		return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -2980,7 +2980,7 @@ func (r *HumioClusterReconciler) ensurePodsPatchedWithManagedFields(ctx context.
 			}
 		}
 		if !hasOperatorManagedField {
-			err = r.Patch(context.Background(), hnp.GetManagedFieldsPod(pod.Name, pod.Namespace), client.Apply,
+			err = r.Patch(context.Background(), hnp.GetManagedFieldsPod(pod.Name, pod.Namespace), client.Apply, //nolint:staticcheck // SA1019: client.Apply is deprecated; migration tracked as follow-up
 				&client.PatchOptions{
 					FieldManager: fieldManagerOperatorManagedName,
 					Force:        helpers.BoolPtr(true),
@@ -2988,7 +2988,7 @@ func (r *HumioClusterReconciler) ensurePodsPatchedWithManagedFields(ctx context.
 			if err != nil {
 				return reconcile.Result{}, r.logErrorAndReturn(err, "failed to patch new pod with managed fields")
 			}
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 
 	}
@@ -3948,7 +3948,7 @@ func (r *HumioClusterReconciler) cleanupTelemetryResources(ctx context.Context, 
 	// Clear telemetry status from cluster
 	if hc.Status.TelemetryStatus != nil {
 		hc.Status.TelemetryStatus = nil
-		return reconcile.Result{Requeue: true}, r.Status().Update(ctx, hc)
+		return reconcile.Result{Requeue: true}, r.Status().Update(ctx, hc) //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -4012,7 +4012,7 @@ func (r *HumioClusterReconciler) createTelemetryCollectionResource(ctx context.C
 	}
 
 	r.Log.Info("Successfully created HumioTelemetryCollection resource", "name", collectionName)
-	return reconcile.Result{Requeue: true}, nil
+	return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 }
 
 // updateTelemetryCollectionResource updates an existing HumioTelemetryCollection resource if needed
@@ -4053,7 +4053,7 @@ func (r *HumioClusterReconciler) updateTelemetryCollectionResource(ctx context.C
 		}
 
 		r.Log.Info("Successfully updated HumioTelemetryCollection resource", "name", htc.Name)
-		return reconcile.Result{Requeue: true}, nil
+		return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -4115,7 +4115,7 @@ func (r *HumioClusterReconciler) createTelemetryExportResource(ctx context.Conte
 	}
 
 	r.Log.Info("Successfully created HumioTelemetryExport resource", "name", exportName)
-	return reconcile.Result{Requeue: true}, nil
+	return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 }
 
 // updateTelemetryExportResource updates an existing HumioTelemetryExport resource if needed
@@ -4152,7 +4152,7 @@ func (r *HumioClusterReconciler) updateTelemetryExportResource(ctx context.Conte
 		}
 
 		r.Log.Info("Successfully updated HumioTelemetryExport resource", "name", hte.Name)
-		return reconcile.Result{Requeue: true}, nil
+		return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -4195,7 +4195,7 @@ func (r *HumioClusterReconciler) syncHumioTelemetryStatus(ctx context.Context, h
 
 	// Always update status when it's first initialized or when changes are detected
 	if needsStatusUpdate {
-		return reconcile.Result{Requeue: true}, r.Status().Update(ctx, hc)
+		return reconcile.Result{Requeue: true}, r.Status().Update(ctx, hc) //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 	}
 
 	return reconcile.Result{}, nil
@@ -4248,7 +4248,7 @@ func (r *HumioClusterReconciler) initializeTelemetryStatus(hc *humiov1alpha1.Hum
 		hc.Status.TelemetryStatus = &humiov1alpha1.HumioTelemetryStatus{
 			Collections: []humiov1alpha1.HumioTelemetryResourceStatus{},
 			Exports:     []humiov1alpha1.HumioTelemetryResourceStatus{},
-			State:       "Disabled", // Initialize with a valid state
+			State:       humiov1alpha1.HumioTelemetryCollectionStateDisabled, // Initialize with a valid state
 		}
 		return true
 	}
@@ -4256,7 +4256,7 @@ func (r *HumioClusterReconciler) initializeTelemetryStatus(hc *humiov1alpha1.Hum
 }
 
 func (r *HumioClusterReconciler) buildCollectionsStatus(collections []humiov1alpha1.HumioTelemetryCollection) ([]humiov1alpha1.HumioTelemetryResourceStatus, int, *metav1.Time) {
-	collectionsStatus := []humiov1alpha1.HumioTelemetryResourceStatus{}
+	collectionsStatus := make([]humiov1alpha1.HumioTelemetryResourceStatus, 0, len(collections))
 	activeCollections := 0
 	var latestCollectionTime *metav1.Time
 
@@ -4296,7 +4296,7 @@ func (r *HumioClusterReconciler) buildCollectionsStatus(collections []humiov1alp
 }
 
 func (r *HumioClusterReconciler) buildExportsStatus(exports []humiov1alpha1.HumioTelemetryExport) ([]humiov1alpha1.HumioTelemetryResourceStatus, int, *metav1.Time) {
-	exportsStatus := []humiov1alpha1.HumioTelemetryResourceStatus{}
+	exportsStatus := make([]humiov1alpha1.HumioTelemetryResourceStatus, 0, len(exports))
 	activeExports := 0
 	var latestExportTime *metav1.Time
 
@@ -4381,10 +4381,10 @@ func (r *HumioClusterReconciler) updateOverallState(hc *humiov1alpha1.HumioClust
 		if activeCollections > 0 && activeExports > 0 {
 			overallState = "Enabled"
 		} else if activeCollections == 0 && activeExports == 0 {
-			overallState = "Disabled"
+			overallState = humiov1alpha1.HumioTelemetryCollectionStateDisabled
 		}
 	} else if len(collections) == 0 && len(exports) == 0 {
-		overallState = "Disabled"
+		overallState = humiov1alpha1.HumioTelemetryCollectionStateDisabled
 	}
 
 	if hc.Status.TelemetryStatus.State != overallState {

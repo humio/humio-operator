@@ -834,7 +834,8 @@ func TestShadowNodePoolStatusPatch(t *testing.T) {
 				pods = append(pods, pod)
 			}
 
-			objects := []client.Object{hc}
+			objects := make([]client.Object, 0, 1+len(pods))
+			objects = append(objects, hc)
 			objects = append(objects, pods...)
 
 			fakeClient := fake.NewClientBuilder().
