@@ -125,7 +125,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-gitlab-token)
 					"token": "test-gitlab-token",
 				},
 			}
@@ -210,7 +210,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-github-token)
 					"token": "test-github-token",
 				},
 			}
@@ -388,7 +388,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretAccessKeyRef.Name,
 					Namespace: secretAccessKeyRef.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: AWS documentation example access key, not a real credential
 					"access-key": "AKIAIOSFODNN7EXAMPLE",
 				},
 			}
@@ -397,7 +397,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretSecretKey.Name,
 					Namespace: secretSecretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (wJalrXUtnFEMI/K7MDEN...)
 					"secret-key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 				},
 			}
@@ -653,7 +653,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-gitlab-token)
 					"token": "test-gitlab-token",
 				},
 			}
@@ -721,7 +721,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-github-token)
 					"token": "test-github-token",
 				},
 			}
@@ -863,7 +863,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretAccessKeyRef.Name,
 					Namespace: secretAccessKeyRef.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: AWS documentation example access key, not a real credential
 					"access-key": "AKIAIOSFODNN7EXAMPLE",
 				},
 			}
@@ -872,7 +872,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretSecretKey.Name,
 					Namespace: secretSecretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (wJalrXUtnFEMI/K7MDEN...)
 					"secret-key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 				},
 			}
@@ -1090,7 +1090,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",
@@ -1268,7 +1268,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-gitlab-token)
 					"token": "test-gitlab-token",
 				},
 			}
@@ -1326,7 +1326,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",
@@ -1521,7 +1521,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretKey.Name,
 					Namespace: secretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (test-github-token)
 					"token": "test-github-token",
 				},
 			}
@@ -1579,7 +1579,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",
@@ -1833,7 +1833,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",
@@ -2023,7 +2023,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretAccessKeyRef.Name,
 					Namespace: secretAccessKeyRef.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: AWS documentation example access key, not a real credential
 					"access-key": "AKIAIOSFODNN7EXAMPLE",
 				},
 			}
@@ -2032,7 +2032,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 					Name:      secretSecretKey.Name,
 					Namespace: secretSecretKey.Namespace,
 				},
-				StringData: map[string]string{
+				StringData: map[string]string{ //nolint:gosec // G101: test fixture value, not a real credential (wJalrXUtnFEMI/K7MDEN...)
 					"secret-key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 				},
 			}
@@ -2103,7 +2103,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",
@@ -2383,7 +2383,7 @@ var _ = Describe("Humio Registry and Package", Ordered, Label("envtest", "dummy"
 				Name:      viewName,
 				Namespace: clusterKey.Namespace,
 			}
-			connections := make([]humiov1alpha1.HumioViewConnection, 0)
+			connections := make([]humiov1alpha1.HumioViewConnection, 0, 1)
 			connections = append(connections, humiov1alpha1.HumioViewConnection{
 				RepositoryName: "humio",
 				Filter:         "*",

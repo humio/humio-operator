@@ -171,7 +171,7 @@ var _ = SynchronizedBeforeSuite(func() {
 	}, 30*time.Second, 5*time.Second).Should(Succeed())
 	Expect(cfg).NotTo(BeNil())
 
-	var tlsOpts []func(*tls.Config)
+	tlsOpts := make([]func(*tls.Config), 0, 2)
 	tlsVersion := func(c *tls.Config) {
 		c.MinVersion = tls.VersionTLS12
 	}
@@ -1037,9 +1037,8 @@ func registerWebhooks(k8sWebhookManager ctrl.Manager, log logr.Logger) {
 	}
 	utilruntime.Must(k8sWebhookManager.Add(webhookSetupReconciler))
 
-	if err := ctrl.NewWebhookManagedBy(k8sWebhookManager).
-		For(&corev1alpha1.HumioScheduledSearch{}).
-		WithValidator(&webhooks.HumioScheduledSearchValidator{
+	if err := ctrl.NewWebhookManagedBy(k8sWebhookManager, &corev1alpha1.HumioScheduledSearch{}).
+		WithValidator(&webhooks.HumioScheduledSearchValidator[*corev1alpha1.HumioScheduledSearch]{
 			BaseLogger:  log,
 			Client:      k8sWebhookManager.GetClient(),
 			HumioClient: humioClient,
@@ -1049,9 +1048,8 @@ func registerWebhooks(k8sWebhookManager ctrl.Manager, log logr.Logger) {
 		ctrl.Log.Error(err, "unable to create conversion webhook for corev1alpha1.HumioScheduledSearch", "webhook", "HumioScheduledSearch")
 		os.Exit(1)
 	}
-	if err := ctrl.NewWebhookManagedBy(k8sWebhookManager).
-		For(&corev1beta1.HumioScheduledSearch{}).
-		WithValidator(&webhooks.HumioScheduledSearchValidator{
+	if err := ctrl.NewWebhookManagedBy(k8sWebhookManager, &corev1beta1.HumioScheduledSearch{}).
+		WithValidator(&webhooks.HumioScheduledSearchValidator[*corev1beta1.HumioScheduledSearch]{
 			BaseLogger:  log,
 			Client:      k8sWebhookManager.GetClient(),
 			HumioClient: humioClient,
