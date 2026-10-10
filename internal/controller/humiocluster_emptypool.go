@@ -80,12 +80,12 @@ func (r *HumioClusterReconciler) ensureEmptyNodePoolHasNoPods(ctx context.Contex
 
 	if err := r.Delete(ctx, &target); err != nil {
 		if k8serrors.IsNotFound(err) {
-			return reconcile.Result{Requeue: true}, nil
+			return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 		}
 		return reconcile.Result{}, r.logErrorAndReturn(err,
 			fmt.Sprintf("failed to delete pod %s from empty node pool", target.Name))
 	}
 	humioClusterPrometheusMetrics.Counters.PodsDeleted.Inc()
 
-	return reconcile.Result{Requeue: true}, nil
+	return reconcile.Result{Requeue: true}, nil //nolint:staticcheck // SA1019: Requeue is deprecated; migration to RequeueAfter tracked as follow-up
 }
