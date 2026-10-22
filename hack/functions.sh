@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 declare -r kindest_node_image_multiplatform_amd64_arm64=${E2E_KIND_K8S_VERSION:-kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5}
 declare -r kind_version=0.33.0
-declare -r go_version=1.26.8
+declare -r go_version=1.26.10
 declare -r helm_version=3.14.4
 declare -r kubectl_version=1.34.0
 declare -r jq_version=1.7.1
