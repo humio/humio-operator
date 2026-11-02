@@ -44,13 +44,13 @@ var _ = Describe("HumioBootstrapToken Controller", func() {
 					Namespace: key.Namespace,
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(0)),
 					},
 					NodePools: []humiov1alpha1.HumioNodePoolSpec{
 						{
 							Name: "node-pool-1",
-							HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+							HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 								NodeCount: ptr.To(int32(1)),
 								Affinity: corev1.Affinity{
 									NodeAffinity: &corev1.NodeAffinity{

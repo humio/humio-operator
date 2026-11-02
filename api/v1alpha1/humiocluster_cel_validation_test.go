@@ -42,7 +42,7 @@ func TestDNSPolicyNoneRequiresDNSConfig(t *testing.T) {
 						LocalObjectReference: corev1.LocalObjectReference{Name: "license"},
 						Key:                  "data",
 					}},
-					HumioNodeSpec: HumioNodeSpec{
+					HumioNodeConfig: HumioNodeConfig{
 						DNSPolicy: "None",
 					},
 				},
@@ -62,7 +62,7 @@ func TestDNSPolicyNoneRequiresDNSConfig(t *testing.T) {
 						LocalObjectReference: corev1.LocalObjectReference{Name: "license"},
 						Key:                  "data",
 					}},
-					HumioNodeSpec: HumioNodeSpec{
+					HumioNodeConfig: HumioNodeConfig{
 						DNSPolicy: "None",
 						DNSConfig: &corev1.PodDNSConfig{
 							Nameservers: []string{"1.1.1.1"},
@@ -84,7 +84,7 @@ func TestDNSPolicyNoneRequiresDNSConfig(t *testing.T) {
 						LocalObjectReference: corev1.LocalObjectReference{Name: "license"},
 						Key:                  "data",
 					}},
-					HumioNodeSpec: HumioNodeSpec{
+					HumioNodeConfig: HumioNodeConfig{
 						DNSPolicy: "ClusterFirst",
 					},
 				},

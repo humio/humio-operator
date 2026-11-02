@@ -34,14 +34,14 @@ func TestHumioNodePoolDNSPolicy(t *testing.T) {
 		{
 			name: "unset dnsPolicy returns empty string",
 			pool: &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{},
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{},
 			},
 			expected: "",
 		},
 		{
 			name: "dnsPolicy=None returns None",
 			pool: &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					DNSPolicy: "None",
 				},
 			},
@@ -50,7 +50,7 @@ func TestHumioNodePoolDNSPolicy(t *testing.T) {
 		{
 			name: "dnsPolicy=ClusterFirst returns ClusterFirst",
 			pool: &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					DNSPolicy: "ClusterFirst",
 				},
 			},
@@ -75,14 +75,14 @@ func TestHumioNodePoolDNSConfig(t *testing.T) {
 		{
 			name: "unset dnsConfig returns nil",
 			pool: &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{},
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{},
 			},
 			expectedNil: true,
 		},
 		{
 			name: "set dnsConfig returns pointer",
 			pool: &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					DNSConfig: &corev1.PodDNSConfig{
 						Nameservers: []string{"1.1.1.1"},
 					},

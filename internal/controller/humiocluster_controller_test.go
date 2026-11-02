@@ -7,11 +7,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-logr/logr"
 	"github.com/google/go-cmp/cmp"
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func TestMergeEnvVars(t *testing.T) {
@@ -160,7 +169,7 @@ func TestGetDuplicateEnvVarsErrorMessage(t *testing.T) {
 func TestGetExpireAfter(t *testing.T) {
 	t.Run("nil when not set", func(t *testing.T) {
 		hnp := &HumioNodePool{
-			humioNodeSpec: humiov1alpha1.HumioNodeSpec{},
+			humioNodeConfig: humiov1alpha1.HumioNodeConfig{},
 		}
 		assert.Nil(t, hnp.GetExpireAfter())
 	})
@@ -168,7 +177,7 @@ func TestGetExpireAfter(t *testing.T) {
 	t.Run("returns value when set", func(t *testing.T) {
 		d := metav1.Duration{Duration: 24 * time.Hour}
 		hnp := &HumioNodePool{
-			humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				ExpireAfter: &d,
 			},
 		}
@@ -358,4 +367,265 @@ func TestExpireAfterEvictionProtectionInteraction(t *testing.T) {
 		assert.Equal(t, j1, j2, "jitter must be deterministic for same pod name")
 		assert.Less(t, j1, time.Hour, "jitter must not exceed 1h cap")
 	})
+}
+
+// A HumioNode-owned expired pod must not be deleted here. The function asks the owning record to replace the pod instead.
+//
+// A plain delete gives LogScale no notice, and the replacement may mount a disk that belongs to another node.
+// The age rule that chose the pod stays as it was.
+//
+// These are unit tests because no envtest spec can reach the code. A pod must be older than expireAfter,
+// and a real API server always sets creationTimestamp to the present. A fake client keeps the given timestamp.
+//
+// Each test leaves exactly one pod expired. The deletion budget is one and the sort orders by expiry time,
+// so with two expired pods the result depends on the sort order.
+
+const expiryTestPoolSize = 2
+
+// expiredTestPod returns a Ready pod of the given age, owned by humioNodeName when that is set.
+// A pod needs a container named "humio", a numeric revision and a Ready condition, or the pool
+// reads as unhealthy and the age check never runs.
+func expiredTestPod(name, clusterName, poolName, humioNodeName string, age time.Duration) *corev1.Pod {
+	var pod *corev1.Pod
+	if humioNodeName == "" {
+		pod = legacyPod(name, clusterName, poolName)
+	} else {
+		pod = humioNodeOwnedPod(name, clusterName, poolName, humioNodeName)
+	}
+	pod.CreationTimestamp = metav1.NewTime(time.Now().Add(-age))
+	pod.Annotations = map[string]string{PodRevisionAnnotation: "1"}
+	pod.Spec.Containers = []corev1.Container{{Name: "humio", Image: "humio/humio-core:1.238.0"}}
+	pod.Status = corev1.PodStatus{
+		Phase: corev1.PodRunning,
+		Conditions: []corev1.PodCondition{{
+			Type:               corev1.PodReady,
+			Status:             corev1.ConditionTrue,
+			LastTransitionTime: metav1.NewTime(time.Now().Add(-age)),
+		}},
+		ContainerStatuses: []corev1.ContainerStatus{{Name: "humio", Ready: true}},
+	}
+	return pod
+}
+
+// newExpiryTestCluster returns a cluster whose pool is healthy, Running and cycling pods on age.
+func newExpiryTestCluster(name string) *humiov1alpha1.HumioCluster {
+	hc := newCountingTestCluster(name, expiryTestPoolSize)
+	hc.Spec.ExpireAfter = &metav1.Duration{Duration: time.Hour}
+	hc.Spec.UpdateStrategy = &humiov1alpha1.HumioUpdateStrategy{
+		EnableZoneAwareness: ptr.To(false),
+		MinReadySeconds:     0,
+	}
+	hc.Status.State = humiov1alpha1.HumioClusterStateRunning
+	return hc
+}
+
+func newExpiryTestReconciler(objs ...client.Object) (*HumioClusterReconciler, client.Client) {
+	sch := runtime.NewScheme()
+	_ = corev1.AddToScheme(sch)
+	_ = humiov1alpha1.AddToScheme(sch)
+	fakeClient := fake.NewClientBuilder().
+		WithScheme(sch).
+		WithObjects(objs...).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNode{}).
+		Build()
+	return &HumioClusterReconciler{
+		Client:     fakeClient,
+		Log:        logr.Discard(),
+		BaseLogger: logr.Discard(),
+	}, fakeClient
+}
+
+func TestExpiredPodOwnedByHumioNodeIsGrantedNotDeleted(t *testing.T) {
+	ctx := context.Background()
+	hc := newExpiryTestCluster("expiry-owned")
+	poolName := NewHumioNodeManagerFromHumioCluster(hc).GetNodePoolName()
+
+	// The owned pod is the only expired one. The legacy pod is fresh, so the sort cannot choose it.
+	owned := expiredTestPod("owned-pod", hc.Name, poolName, "hn-owned", 48*time.Hour)
+	fresh := expiredTestPod("fresh-pod", hc.Name, poolName, "", 0)
+	hn := existingHumioNode("hn-owned", hc.Name, poolName)
+	hn.Status.PodName = owned.Name
+
+	r, c := newExpiryTestReconciler(hc, owned, fresh, hn)
+	hnp := NewHumioNodeManagerFromHumioCluster(hc)
+
+	before := testutil.ToFloat64(ExpireAfterDeletionsTotal.WithLabelValues(testClusterNamespace, poolName))
+
+	_, err := r.ensureExpiredPodsAreDeleted(ctx, hc, hnp)
+	assert.NoError(t, err)
+
+	var survivor corev1.Pod
+	assert.NoError(t,
+		c.Get(ctx, client.ObjectKey{Namespace: testClusterNamespace, Name: "owned-pod"}, &survivor),
+		"the pod a HumioNode owns must survive this function")
+
+	var updated humiov1alpha1.HumioNode
+	assert.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: testClusterNamespace, Name: "hn-owned"}, &updated))
+	assert.Equal(t, "owned-pod", updated.Annotations[ReplacePodAnnotation],
+		"the owning HumioNode must be asked to replace the pod by name")
+
+	after := testutil.ToFloat64(ExpireAfterDeletionsTotal.WithLabelValues(testClusterNamespace, poolName))
+	assert.Equal(t, before+1, after,
+		"age cycling must still be counted, or the metric stops without reporting zero")
+}
+
+func TestExpiredLegacyPodIsStillDeleted(t *testing.T) {
+	ctx := context.Background()
+	hc := newExpiryTestCluster("expiry-legacy")
+	poolName := NewHumioNodeManagerFromHumioCluster(hc).GetNodePoolName()
+
+	legacy := expiredTestPod("legacy-pod", hc.Name, poolName, "", 48*time.Hour)
+	fresh := expiredTestPod("fresh-pod", hc.Name, poolName, "", 0)
+
+	r, c := newExpiryTestReconciler(hc, legacy, fresh)
+	hnp := NewHumioNodeManagerFromHumioCluster(hc)
+
+	before := testutil.ToFloat64(ExpireAfterDeletionsTotal.WithLabelValues(testClusterNamespace, poolName))
+
+	_, err := r.ensureExpiredPodsAreDeleted(ctx, hc, hnp)
+	assert.NoError(t, err)
+
+	var gone corev1.Pod
+	err = c.Get(ctx, client.ObjectKey{Namespace: testClusterNamespace, Name: "legacy-pod"}, &gone)
+	assert.True(t, k8serrors.IsNotFound(err),
+		"a pod no HumioNode owns must still be deleted on age, unchanged")
+
+	after := testutil.ToFloat64(ExpireAfterDeletionsTotal.WithLabelValues(testClusterNamespace, poolName))
+	assert.Equal(t, before+1, after)
+}
+
+// Age cycling asks at most maxUnavailable nodes of a pool to replace their pods, counting the nodes
+// already out.
+//
+// The loop looks at only maxUnavailable pods, so a case with no node out gives the same count without
+// any limit. The limit cases start with a record already out whose pod is young, so the loop skips it.
+func TestAgeCyclingFollowsMaxUnavailable(t *testing.T) {
+	tests := []struct {
+		name           string
+		maxUnavailable *intstr.IntOrString
+		alreadyOut     bool
+		staleCache     bool
+		wantRequested  int
+	}{
+		{name: "maxUnavailable unset, so one node at a time", wantRequested: 1},
+		{name: "maxUnavailable 2, none out, so two nodes", maxUnavailable: ptr.To(intstr.FromInt32(2)), wantRequested: 2},
+		{name: "maxUnavailable 2, one out, so one more node", maxUnavailable: ptr.To(intstr.FromInt32(2)),
+			alreadyOut: true, wantRequested: 1},
+		// The HumioNode list returns the records as they were before the pass, as a lagging cache does.
+		// Only the set of records asked in this pass then keeps the count at the limit.
+		{name: "maxUnavailable 3, one out, the cache does not show this pass's requests",
+			maxUnavailable: ptr.To(intstr.FromInt32(3)), alreadyOut: true, staleCache: true, wantRequested: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			hc := newExpiryTestCluster("expiry-limit")
+			hc.Spec.NodeCount = ptr.To(int32(5))
+			hc.Spec.UpdateStrategy.MaxUnavailable = tt.maxUnavailable
+			poolName := NewHumioNodeManagerFromHumioCluster(hc).GetNodePoolName()
+
+			names := []string{"hn-a", "hn-b", "hn-c", "hn-d", "hn-e"}
+			objects := make([]client.Object, 0, 1+2*len(names))
+			objects = append(objects, hc)
+			for idx, name := range names {
+				age := time.Duration(48-idx) * time.Hour
+				hn := existingHumioNode(name, hc.Name, poolName)
+				hn.Status.PodName = "pod-" + name
+				if name == "hn-e" && tt.alreadyOut {
+					age = 0
+					hn.Annotations = map[string]string{ReplacePodAnnotation: hn.Status.PodName,
+						ReplacePodUIDAnnotation: "uid-e"}
+				}
+				objects = append(objects, expiredTestPod(hn.Status.PodName, hc.Name, poolName, name, age), hn)
+			}
+
+			sch := runtime.NewScheme()
+			_ = corev1.AddToScheme(sch)
+			_ = humiov1alpha1.AddToScheme(sch)
+			builder := fake.NewClientBuilder().WithScheme(sch).WithObjects(objects...).
+				WithStatusSubresource(&humiov1alpha1.HumioCluster{}, &humiov1alpha1.HumioNode{})
+			if tt.staleCache {
+				before := map[string]map[string]string{}
+				for _, obj := range objects {
+					if hn, ok := obj.(*humiov1alpha1.HumioNode); ok {
+						before[hn.Name] = hn.Annotations
+					}
+				}
+				builder = builder.WithInterceptorFuncs(interceptor.Funcs{
+					List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+						if err := c.List(ctx, list, opts...); err != nil {
+							return err
+						}
+						if hns, ok := list.(*humiov1alpha1.HumioNodeList); ok {
+							for idx := range hns.Items {
+								hns.Items[idx].Annotations = before[hns.Items[idx].Name]
+							}
+						}
+						return nil
+					},
+				})
+			}
+			c := builder.Build()
+			r := &HumioClusterReconciler{Client: c, Log: logr.Discard(), BaseLogger: logr.Discard()}
+
+			_, err := r.ensureExpiredPodsAreDeleted(ctx, hc, NewHumioNodeManagerFromHumioCluster(hc))
+			assert.NoError(t, err)
+
+			requested := 0
+			for _, name := range names[:4] {
+				var hn humiov1alpha1.HumioNode
+				assert.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: testClusterNamespace, Name: name}, &hn))
+				if hn.Annotations[ReplacePodAnnotation] != "" {
+					requested++
+				}
+			}
+			assert.Equal(t, tt.wantRequested, requested, "new requests in one pass")
+
+			var pods corev1.PodList
+			assert.NoError(t, c.List(ctx, &pods, client.InNamespace(testClusterNamespace)))
+			assert.Len(t, pods.Items, 5, "this function must delete no pod that a HumioNode owns")
+		})
+	}
+}
+
+// With zone awareness on, age cycling asks only for nodes in the zone of the oldest expired pod, also
+// when maxUnavailable allows more than one.
+func TestAgeCyclingAsksInOneZone(t *testing.T) {
+	// helpers.UseEnvtest() switches every zone rule off, and make test sets this variable.
+	t.Setenv("TEST_USING_ENVTEST", "")
+	ctx := context.Background()
+	hc := newExpiryTestCluster("expiry-zone")
+	hc.Spec.NodeCount = ptr.To(int32(4))
+	hc.Spec.UpdateStrategy.MaxUnavailable = ptr.To(intstr.FromInt32(2))
+	hc.Spec.UpdateStrategy.EnableZoneAwareness = ptr.To(true)
+	poolName := NewHumioNodeManagerFromHumioCluster(hc).GetNodePoolName()
+
+	// GetZoneForNodeName keeps every answer in a package map, so these node names are used nowhere else.
+	zoneOf := map[string]string{"hn-a": "a", "hn-b": "b", "hn-c": "a", "hn-d": "b"}
+	objects := make([]client.Object, 0, 1+3*len(zoneOf))
+	objects = append(objects, hc)
+	for idx, name := range []string{"hn-b", "hn-a", "hn-d", "hn-c"} { // oldest first: b, a, b, a
+		nodeName := "age-zone-test-node-" + name
+		objects = append(objects, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: nodeName,
+			Labels: map[string]string{corev1.LabelZoneFailureDomainStable: zoneOf[name]}}})
+		pod := expiredTestPod("pod-"+name, hc.Name, poolName, name, time.Duration(48-idx)*time.Hour)
+		pod.Spec.NodeName = nodeName
+		hn := existingHumioNode(name, hc.Name, poolName)
+		hn.Status.PodName = pod.Name
+		objects = append(objects, pod, hn)
+	}
+	r, c := newExpiryTestReconciler(objects...)
+
+	_, err := r.ensureExpiredPodsAreDeleted(ctx, hc, NewHumioNodeManagerFromHumioCluster(hc))
+	assert.NoError(t, err)
+
+	var requested []string
+	for name := range zoneOf {
+		var hn humiov1alpha1.HumioNode
+		assert.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: testClusterNamespace, Name: name}, &hn))
+		if hn.Annotations[ReplacePodAnnotation] != "" {
+			requested = append(requested, name)
+		}
+	}
+	assert.ElementsMatch(t, []string{"hn-b", "hn-d"}, requested, "both requests in zone b, the oldest pod's zone")
 }

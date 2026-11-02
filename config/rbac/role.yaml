@@ -35,6 +35,12 @@ rules:
   - list
   - watch
 - apiGroups:
+  - ""
+  resources:
+  - pods/status
+  verbs:
+  - patch
+- apiGroups:
   - admissionregistration.k8s.io
   resources:
   - validatingwebhookconfigurations
@@ -111,6 +117,7 @@ rules:
   - humioipfilters
   - humiomulticlustersearchviews
   - humionodepools
+  - humionodes
   - humioorganizationpermissionroles
   - humioorganizationtokens
   - humiopackageregistries
@@ -154,6 +161,7 @@ rules:
   - humioingesttokens/finalizers
   - humioipfilters/finalizers
   - humiomulticlustersearchviews/finalizers
+  - humionodes/finalizers
   - humioorganizationpermissionroles/finalizers
   - humioorganizationtokens/finalizers
   - humiopackageregistries/finalizers
@@ -193,6 +201,7 @@ rules:
   - humiomulticlustersearchviews/status
   - humionodepools/scale
   - humionodepools/status
+  - humionodes/status
   - humioorganizationpermissionroles/status
   - humioorganizationtokens/status
   - humiopackageregistries/status

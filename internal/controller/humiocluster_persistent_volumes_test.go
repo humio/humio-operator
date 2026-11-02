@@ -186,14 +186,8 @@ func TestFilterSchedulablePVCs(t *testing.T) {
 				}
 			}
 
-			// Create reconciler with the fake client
-			r := &HumioClusterReconciler{
-				Client: client,
-				Log:    logr.Discard(),
-			}
-
 			// Call the function
-			result, err := r.FilterSchedulablePVCs(context.TODO(), tt.inputPVCs)
+			result, err := filterSchedulablePVCs(context.TODO(), client, logr.Discard(), tt.inputPVCs)
 
 			// Check error
 			if tt.expectedError && err == nil {

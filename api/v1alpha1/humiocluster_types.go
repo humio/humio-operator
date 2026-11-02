@@ -123,7 +123,7 @@ type HumioClusterSpec struct {
 	// traffic between Humio pods
 	HumioHeadlessServiceLabels map[string]string `json:"humioHeadlessServiceLabels,omitempty"`
 
-	HumioNodeSpec `json:",inline"`
+	HumioNodeConfig `json:",inline"`
 
 	// CommonEnvironmentVariables is the set of variables that will be applied to all nodes regardless of the node pool types.
 	// See spec.nodePools[].environmentVariables to override or append variables for a node pool.
@@ -151,9 +151,10 @@ type HumioBootstrapTokenConfig struct {
 	AutoCreate *bool `json:"autoCreate,omitempty"`
 }
 
-// HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.
+// HumioNodeConfig contains a collection of various configurations that are specific to a given group of LogScale pods.
 // +kubebuilder:validation:XValidation:rule="!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig)",message="dnsConfig is required when dnsPolicy is None"
-type HumioNodeSpec struct {
+// +kubebuilder:validation:XValidation:rule="!has(self.joinStrategy) || self.joinStrategy != 'Timeout' || has(self.joinTimeoutSeconds)",message="joinTimeoutSeconds is required when joinStrategy is Timeout"
+type HumioNodeConfig struct {
 	// Image is the desired humio container image, including the image tag.
 	// The value from ImageSource takes precedence over Image.
 	Image string `json:"image,omitempty"`
@@ -332,6 +333,62 @@ type HumioNodeSpec struct {
 	// in a change to the Humio pods
 	UpdateStrategy *HumioUpdateStrategy `json:"updateStrategy,omitempty"`
 
+	// EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+	// It applies only when the enableHumioNodeCRs feature flag is set.
+	//
+	// Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+	// to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+	// partitions off before the pod stops.
+	//
+	// WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+	// safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+	// pool. Use DrainTimeout if the removal must end.
+	//
+	// DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+	//
+	// Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+	// this way.
+	//
+	// A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+	// reach nodes that exist already.
+	// +kubebuilder:validation:Enum=Immediate;DrainTimeout;Drain
+	// +kubebuilder:default=Drain
+	EvictionStrategy string `json:"evictionStrategy,omitempty"`
+
+	// DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+	// The operator copies the value to each HumioNode when it creates the node. A change affects only
+	// nodes that you create afterwards. It does not shorten a removal that is in progress.
+	// +kubebuilder:default=300
+	// +kubebuilder:validation:Minimum=1
+	DrainTimeoutSeconds int32 `json:"drainTimeoutSeconds,omitempty"`
+
+	// JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+	// that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+	//
+	// PodReady (the default) treats the node as joined when its containers are ready.
+	//
+	// Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+	// without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+	// with the default probe, "ready" means only that the node's HTTP server answers.
+	//
+	// The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+	// reaches every node that has not joined yet. A node that has joined stays joined.
+	// +kubebuilder:validation:Enum=PodReady;Timeout
+	// +kubebuilder:default=PodReady
+	JoinStrategy string `json:"joinStrategy,omitempty"`
+
+	// JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+	// Timeout. It is required when JoinStrategy is Timeout.
+	// +kubebuilder:validation:Minimum=1
+	JoinTimeoutSeconds int32 `json:"joinTimeoutSeconds,omitempty"`
+
+	// JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+	// operator creates the next batch only when every node of the current batch has joined.
+	// It does not change how many pods are replaced at one time during an update.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:default=2
+	JoinBatchSize int32 `json:"joinBatchSize,omitempty"`
+
 	// PriorityClassName is the name of the priority class that will be used by the Humio pods
 	// +kubebuilder:default=""
 	PriorityClassName string `json:"priorityClassName,omitempty"`
@@ -417,10 +474,21 @@ type HumioOperatorFeatureFlags struct {
 	// Default: false
 	// +kubebuilder:default=false
 	EnableOrphanedResourceCleanup bool `json:"enableOrphanedResourceCleanup,omitempty"`
+
+	// EnableHumioNodeCRs (PREVIEW) makes the operator manage pods through HumioNode resources, one for
+	// each pod, instead of creating pods directly. Each HumioNode owns its pod and reports its phase.
+	// The operator removes a HumioNode with the evictionStrategy of its pool. It replaces the pod when
+	// its settings or age no longer match. In a pool that holds HumioNodes, the eviction of
+	// enableDownscalingFeature does not run. When disabled, the operator creates no new HumioNode.
+	// Existing HumioNodes keep their pods, so turning the flag off is not a rollback.
+	// Default: false
+	// Preview: this feature is in a preview state
+	// +kubebuilder:default=false
+	EnableHumioNodeCRs bool `json:"enableHumioNodeCRs,omitempty"`
 }
 
-// HumioNodePoolFeatures is used to toggle certain features that are specific instance of HumioNodeSpec. This means
-// that any set of pods configured by the same HumioNodeSpec instance will share these features.
+// HumioNodePoolFeatures is used to toggle certain features that are specific instance of HumioNodeConfig. This means
+// that any set of pods configured by the same HumioNodeConfig instance will share these features.
 type HumioNodePoolFeatures struct {
 	// AllowedAPIRequestTypes is a list of API request types that are allowed by the node pool. Current options are:
 	// OperatorInternal. Defaults to [OperatorInternal]. To disallow all API request types, set this to [].
@@ -497,7 +565,7 @@ type HumioUpdateStrategy struct {
 	MaxUnavailable *intstr.IntOrString `json:"maxUnavailable,omitempty"`
 }
 
-// HumioNodePoolSpec is used to attach a name to an instance of HumioNodeSpec
+// HumioNodePoolSpec is used to attach a name to an instance of HumioNodeConfig
 type HumioNodePoolSpec struct {
 	// Name holds a name for this specific group of cluster pods. This name is used when constructing pod names, so it
 	// is useful to use a name that reflects what the pods are configured to do.
@@ -520,7 +588,7 @@ type HumioNodePoolSpec struct {
 	// +kubebuilder:validation:Minimum=0
 	NodeCount int32 `json:"nodeCount"`
 
-	HumioNodeSpec `json:"spec,omitempty"`
+	HumioNodeConfig `json:"spec,omitempty"`
 }
 
 // HumioPodDisruptionBudgetSpec defines the desired pod disruption budget configuration
@@ -556,7 +624,7 @@ type HumioPodDisruptionBudgetSpec struct {
 }
 
 // DependencyCheckConfig configures startup dependency checks in the init container.
-// When present (non-nil) on HumioNodeSpec, dependency checking is enabled.
+// When present (non-nil) on HumioNodeConfig, dependency checking is enabled.
 // Dependencies (kafka, s3, gcs) are auto-discovered from environment variables.
 // +kubebuilder:validation:Optional
 type DependencyCheckConfig struct {
@@ -719,6 +787,15 @@ type HumioNodePoolStatus struct {
 	DesiredReplicas int32 `json:"desiredReplicas,omitempty"`
 	// Selector is the label selector string for the scale subresource
 	Selector string `json:"selector,omitempty"`
+	// HumioNodesJoined counts this pool's HumioNodes that have joined and are Active. Each HumioNode
+	// is in exactly one of the HumioNodes counts. Legacy pods are in none of them.
+	HumioNodesJoined int32 `json:"humioNodesJoined,omitempty"`
+	// HumioNodesJoining counts this pool's HumioNodes that are still joining.
+	HumioNodesJoining int32 `json:"humioNodesJoining,omitempty"`
+	// HumioNodesReplacing counts this pool's HumioNodes that are replacing their pod.
+	HumioNodesReplacing int32 `json:"humioNodesReplacing,omitempty"`
+	// HumioNodesRemoving counts this pool's HumioNodes that are being removed.
+	HumioNodesRemoving int32 `json:"humioNodesRemoving,omitempty"`
 }
 
 // HumioClusterStatus defines the observed state of HumioCluster.

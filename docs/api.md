@@ -41,6 +41,8 @@ Resource Types:
 
 - [HumioNodePool](#humionodepool)
 
+- [HumioNode](#humionode)
+
 - [HumioOrganizationPermissionRole](#humioorganizationpermissionrole)
 
 - [HumioOrganizationToken](#humioorganizationtoken)
@@ -4512,7 +4514,7 @@ HumioCluster is the Schema for the humioclusters API.
         <td>
           HumioClusterSpec defines the desired state of HumioCluster.<br/>
           <br/>
-            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li>
+            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li><li>!has(self.joinStrategy) || self.joinStrategy != 'Timeout' || has(self.joinTimeoutSeconds): joinTimeoutSeconds is required when joinStrategy is Timeout</li>
         </td>
         <td>true</td>
       </tr><tr>
@@ -4711,6 +4713,19 @@ When unset, Kubernetes applies ClusterFirst default.<br/>
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>drainTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+The operator copies the value to each HumioNode when it creates the node. A change affects only
+nodes that you create afterwards. It does not shorten a removal that is in progress.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 300<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>enableNodePoolService</b></td>
         <td>boolean</td>
         <td>
@@ -4750,6 +4765,33 @@ Precedence is given to more environment-specific variables, i.e. spec.environmen
         <td>
           ESHostnameSource is the reference to the public hostname used by log shippers with support for ES bulk API to
 access Humio<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>evictionStrategy</b></td>
+        <td>enum</td>
+        <td>
+          EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+It applies only when the enableHumioNodeCRs feature flag is set.
+
+Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+partitions off before the pod stops.
+
+WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+pool. Use DrainTimeout if the removal must end.
+
+DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+
+Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+this way.
+
+A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+reach nodes that exist already.<br/>
+          <br/>
+            <i>Enum</i>: Immediate, DrainTimeout, Drain<br/>
+            <i>Default</i>: Drain<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -4944,6 +4986,50 @@ The value from ImageSource takes precedence over Image.<br/>
         <td>string</td>
         <td>
           InitServiceAccountName is the name of the Kubernetes Service Account that will be attached to the init container in the humio pod.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinBatchSize</b></td>
+        <td>integer</td>
+        <td>
+          JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+operator creates the next batch only when every node of the current batch has joined.
+It does not change how many pods are replaced at one time during an update.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 2<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinStrategy</b></td>
+        <td>enum</td>
+        <td>
+          JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+
+PodReady (the default) treats the node as joined when its containers are ready.
+
+Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+with the default probe, "ready" means only that the node's HTTP server answers.
+
+The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+reaches every node that has not joined yet. A node that has joined stays joined.<br/>
+          <br/>
+            <i>Enum</i>: PodReady, Timeout<br/>
+            <i>Default</i>: PodReady<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+Timeout. It is required when JoinStrategy is Timeout.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Minimum</i>: 1<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -13714,6 +13800,8 @@ If not specified, dependency checks are disabled (backwards compatible)
         <td>
           Exclude lists check types to skip even if auto-discovered from environment variables.
 Valid values are: kafka, s3, gcs<br/>
+          <br/>
+            <i>Enum</i>: kafka, s3, gcs<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -21718,6 +21806,22 @@ Default: false<br/>
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>enableHumioNodeCRs</b></td>
+        <td>boolean</td>
+        <td>
+          EnableHumioNodeCRs (PREVIEW) makes the operator manage pods through HumioNode resources, one for
+each pod, instead of creating pods directly. Each HumioNode owns its pod and reports its phase.
+The operator removes a HumioNode with the evictionStrategy of its pool. It replaces the pod when
+its settings or age no longer match. In a pool that holds HumioNodes, the eviction of
+enableDownscalingFeature does not run. When disabled, the operator creates no new HumioNode.
+Existing HumioNodes keep their pods, so turning the flag off is not a rollback.
+Default: false
+Preview: this feature is in a preview state<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>enableIndependentHumioNodePools</b></td>
         <td>boolean</td>
         <td>
@@ -21725,6 +21829,19 @@ Default: false<br/>
 This creates shadow HumioNodePool CRD resources that mirror embedded node pool specs,
 enabling advanced features like HPA autoscaling and individual node pool management.
 When disabled, the operator works as before without creating HumioNodePool resources.
+Default: false<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>enableOrphanedResourceCleanup</b></td>
+        <td>boolean</td>
+        <td>
+          EnableOrphanedResourceCleanup enables automatic deletion of resources associated with
+node pools that have been removed from the HumioCluster spec. Resources are only deleted
+after all pods in the orphaned pool have been fully evicted.
+Only resources owned by this HumioCluster (verified via ownerReference and labels) are affected.
 Default: false<br/>
           <br/>
             <i>Default</i>: false<br/>
@@ -22016,7 +22133,7 @@ OperatorInternal. Defaults to [OperatorInternal]. To disallow all API request ty
 
 
 
-HumioNodePoolSpec is used to attach a name to an instance of HumioNodeSpec
+HumioNodePoolSpec is used to attach a name to an instance of HumioNodeConfig
 
 <table>
     <thead>
@@ -22065,9 +22182,9 @@ This is set by the controller for shadow HumioNodePool CRs.<br/>
         <td><b><a href="#humioclusterspecnodepoolsindexspec">spec</a></b></td>
         <td>object</td>
         <td>
-          HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.<br/>
+          HumioNodeConfig contains a collection of various configurations that are specific to a given group of LogScale pods.<br/>
           <br/>
-            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li>
+            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li><li>!has(self.joinStrategy) || self.joinStrategy != 'Timeout' || has(self.joinTimeoutSeconds): joinTimeoutSeconds is required when joinStrategy is Timeout</li>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -22161,7 +22278,7 @@ merge patch.<br/>
 
 
 
-HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.
+HumioNodeConfig contains a collection of various configurations that are specific to a given group of LogScale pods.
 
 <table>
     <thead>
@@ -22302,6 +22419,19 @@ When unset, Kubernetes applies ClusterFirst default.<br/>
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>drainTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+The operator copies the value to each HumioNode when it creates the node. A change affects only
+nodes that you create afterwards. It does not shorten a removal that is in progress.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 300<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>enableNodePoolService</b></td>
         <td>boolean</td>
         <td>
@@ -22326,6 +22456,33 @@ Precedence is given to more environment-specific variables, i.e. spec.environmen
         <td>[]object</td>
         <td>
           EnvironmentVariablesSource is the reference to an external source of environment variables that will be merged with environmentVariables<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>evictionStrategy</b></td>
+        <td>enum</td>
+        <td>
+          EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+It applies only when the enableHumioNodeCRs feature flag is set.
+
+Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+partitions off before the pod stops.
+
+WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+pool. Use DrainTimeout if the removal must end.
+
+DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+
+Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+this way.
+
+A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+reach nodes that exist already.<br/>
+          <br/>
+            <i>Enum</i>: Immediate, DrainTimeout, Drain<br/>
+            <i>Default</i>: Drain<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -22469,6 +22626,50 @@ The value from ImageSource takes precedence over Image.<br/>
         <td>string</td>
         <td>
           InitServiceAccountName is the name of the Kubernetes Service Account that will be attached to the init container in the humio pod.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinBatchSize</b></td>
+        <td>integer</td>
+        <td>
+          JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+operator creates the next batch only when every node of the current batch has joined.
+It does not change how many pods are replaced at one time during an update.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 2<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinStrategy</b></td>
+        <td>enum</td>
+        <td>
+          JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+
+PodReady (the default) treats the node as joined when its containers are ready.
+
+Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+with the default probe, "ready" means only that the node's HTTP server answers.
+
+The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+reaches every node that has not joined yet. A node that has joined stays joined.<br/>
+          <br/>
+            <i>Enum</i>: PodReady, Timeout<br/>
+            <i>Default</i>: PodReady<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+Timeout. It is required when JoinStrategy is Timeout.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Minimum</i>: 1<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -30728,6 +30929,8 @@ If not specified, dependency checks are disabled (backwards compatible)
         <td>
           Exclude lists check types to skip even if auto-discovered from environment variables.
 Valid values are: kafka, s3, gcs<br/>
+          <br/>
+            <i>Enum</i>: kafka, s3, gcs<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -47352,6 +47555,15 @@ HumioClusterStatus defines the observed state of HumioCluster.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>orphanedNodePools</b></td>
+        <td>[]string</td>
+        <td>
+          OrphanedNodePools tracks node pool names that have been removed from the spec
+but whose associated resources have not yet been fully cleaned up.
+Pools are added when orphaned pods are detected and removed after resource cleanup completes.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#humioclusterstatuspodstatusindex">podStatus</a></b></td>
         <td>[]object</td>
         <td>
@@ -47552,6 +47764,43 @@ HumioNodePoolStatus shows the status of each node pool
         <td>integer</td>
         <td>
           DesiredReplicas is the target number of nodes for this node pool<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesJoined</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesJoined counts this pool's HumioNodes that have joined and are Active. Each HumioNode
+is in exactly one of the HumioNodes counts. Legacy pods are in none of them.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesJoining</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesJoining counts this pool's HumioNodes that are still joining.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesRemoving</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesRemoving counts this pool's HumioNodes that are being removed.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesReplacing</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesReplacing counts this pool's HumioNodes that are replacing their pod.<br/>
           <br/>
             <i>Format</i>: int32<br/>
         </td>
@@ -50826,7 +51075,7 @@ This resource represents an individual node pool within a HumioCluster and suppo
         <td><b><a href="#humionodepoolspec">spec</a></b></td>
         <td>object</td>
         <td>
-          HumioNodePoolSpec is used to attach a name to an instance of HumioNodeSpec<br/>
+          HumioNodePoolSpec is used to attach a name to an instance of HumioNodeConfig<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -50845,7 +51094,7 @@ This resource represents an individual node pool within a HumioCluster and suppo
 
 
 
-HumioNodePoolSpec is used to attach a name to an instance of HumioNodeSpec
+HumioNodePoolSpec is used to attach a name to an instance of HumioNodeConfig
 
 <table>
     <thead>
@@ -50894,9 +51143,9 @@ This is set by the controller for shadow HumioNodePool CRs.<br/>
         <td><b><a href="#humionodepoolspecspec">spec</a></b></td>
         <td>object</td>
         <td>
-          HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.<br/>
+          HumioNodeConfig contains a collection of various configurations that are specific to a given group of LogScale pods.<br/>
           <br/>
-            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li>
+            <i>Validations</i>:<li>!has(self.dnsPolicy) || self.dnsPolicy != 'None' || has(self.dnsConfig): dnsConfig is required when dnsPolicy is None</li><li>!has(self.joinStrategy) || self.joinStrategy != 'Timeout' || has(self.joinTimeoutSeconds): joinTimeoutSeconds is required when joinStrategy is Timeout</li>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -50990,7 +51239,7 @@ merge patch.<br/>
 
 
 
-HumioNodeSpec contains a collection of various configurations that are specific to a given group of LogScale pods.
+HumioNodeConfig contains a collection of various configurations that are specific to a given group of LogScale pods.
 
 <table>
     <thead>
@@ -51131,6 +51380,19 @@ When unset, Kubernetes applies ClusterFirst default.<br/>
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>drainTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+The operator copies the value to each HumioNode when it creates the node. A change affects only
+nodes that you create afterwards. It does not shorten a removal that is in progress.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 300<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>enableNodePoolService</b></td>
         <td>boolean</td>
         <td>
@@ -51155,6 +51417,33 @@ Precedence is given to more environment-specific variables, i.e. spec.environmen
         <td>[]object</td>
         <td>
           EnvironmentVariablesSource is the reference to an external source of environment variables that will be merged with environmentVariables<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>evictionStrategy</b></td>
+        <td>enum</td>
+        <td>
+          EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+It applies only when the enableHumioNodeCRs feature flag is set.
+
+Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+partitions off before the pod stops.
+
+WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+pool. Use DrainTimeout if the removal must end.
+
+DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+
+Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+this way.
+
+A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+reach nodes that exist already.<br/>
+          <br/>
+            <i>Enum</i>: Immediate, DrainTimeout, Drain<br/>
+            <i>Default</i>: Drain<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -51298,6 +51587,50 @@ The value from ImageSource takes precedence over Image.<br/>
         <td>string</td>
         <td>
           InitServiceAccountName is the name of the Kubernetes Service Account that will be attached to the init container in the humio pod.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinBatchSize</b></td>
+        <td>integer</td>
+        <td>
+          JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+operator creates the next batch only when every node of the current batch has joined.
+It does not change how many pods are replaced at one time during an update.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 2<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinStrategy</b></td>
+        <td>enum</td>
+        <td>
+          JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+
+PodReady (the default) treats the node as joined when its containers are ready.
+
+Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+with the default probe, "ready" means only that the node's HTTP server answers.
+
+The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+reaches every node that has not joined yet. A node that has joined stays joined.<br/>
+          <br/>
+            <i>Enum</i>: PodReady, Timeout<br/>
+            <i>Default</i>: PodReady<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+Timeout. It is required when JoinStrategy is Timeout.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Minimum</i>: 1<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -59557,6 +59890,8 @@ If not specified, dependency checks are disabled (backwards compatible)
         <td>
           Exclude lists check types to skip even if auto-discovered from environment variables.
 Valid values are: kafka, s3, gcs<br/>
+          <br/>
+            <i>Enum</i>: kafka, s3, gcs<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -71737,6 +72072,43 @@ HumioNodePoolStatus shows the status of each node pool
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>humioNodesJoined</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesJoined counts this pool's HumioNodes that have joined and are Active. Each HumioNode
+is in exactly one of the HumioNodes counts. Legacy pods are in none of them.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesJoining</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesJoining counts this pool's HumioNodes that are still joining.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesRemoving</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesRemoving counts this pool's HumioNodes that are being removed.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>humioNodesReplacing</b></td>
+        <td>integer</td>
+        <td>
+          HumioNodesReplacing counts this pool's HumioNodes that are replacing their pod.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>selector</b></td>
         <td>string</td>
         <td>
@@ -71755,6 +72127,309 @@ HumioNodePoolStatus shows the status of each node pool
         <td>string</td>
         <td>
           ZoneUnderMaintenance holds the name of the availability zone currently under maintenance<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+## HumioNode
+<sup><sup>[↩ Parent](#corehumiocomv1alpha1 )</sup></sup>
+
+
+
+
+
+
+HumioNode represents a single LogScale node and owns its pod lifecycle.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+      <td><b>apiVersion</b></td>
+      <td>string</td>
+      <td>core.humio.com/v1alpha1</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b>kind</b></td>
+      <td>string</td>
+      <td>HumioNode</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#objectmeta-v1-meta">metadata</a></b></td>
+      <td>object</td>
+      <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
+      <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humionodespec">spec</a></b></td>
+        <td>object</td>
+        <td>
+          HumioNodeSpec defines the desired state of a HumioNode.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humionodestatus">status</a></b></td>
+        <td>object</td>
+        <td>
+          HumioNodeStatus defines the observed state of a HumioNode.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioNode.spec
+<sup><sup>[↩ Parent](#humionode)</sup></sup>
+
+
+
+HumioNodeSpec defines the desired state of a HumioNode.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>clusterName</b></td>
+        <td>string</td>
+        <td>
+          ClusterName is the name of the owning HumioCluster (same namespace). It cannot change.<br/>
+          <br/>
+            <i>Validations</i>:<li>self == oldSelf: clusterName is immutable</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>nodePoolName</b></td>
+        <td>string</td>
+        <td>
+          NodePoolName is the full name of the node pool this node belongs to. It is the cluster name
+for the default pool, and "<cluster>-<pool>" for a named pool. This is the value of the
+"humio.com/node-pool" label on the pod. A pool suffix or an empty value matches no pool, and
+the node stays in Provisioning. It cannot change.<br/>
+          <br/>
+            <i>Validations</i>:<li>self == oldSelf: nodePoolName is immutable</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>drainTimeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout. The operator copies
+it from the pool when it creates the node. A later change to the pool does not reach this node.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Default</i>: 300<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>evictionStrategy</b></td>
+        <td>enum</td>
+        <td>
+          EvictionStrategy is the eviction strategy of the pool. The operator copies it here when it creates
+the HumioNode. A removal in progress then ends under the rules it started with, also after an
+operator restart. A later change to the pool does not reach an existing HumioNode.
+
+The default is Immediate, but the pool field defaults to Drain. The operator always sets this
+field, so the default applies only to a HumioNode that you create by hand. Such a node must not
+wait without a time limit. Set evictionStrategy on the pool to choose what the operator nodes do.<br/>
+          <br/>
+            <i>Enum</i>: Immediate, DrainTimeout, Drain<br/>
+            <i>Default</i>: Immediate<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioNode.status
+<sup><sup>[↩ Parent](#humionode)</sup></sup>
+
+
+
+HumioNodeStatus defines the observed state of a HumioNode.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#humionodestatusconditionsindex">conditions</a></b></td>
+        <td>[]object</td>
+        <td>
+          Conditions holds the Joined and NodeIdentified conditions. See HumioNodeConditionJoined and
+HumioNodeConditionNodeIdentified.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>drainStartedAt</b></td>
+        <td>string</td>
+        <td>
+          DrainStartedAt is the time when the HumioNode entered Removing. The operator sets it once. The
+wait continues after an operator restart. A nil value on a terminating HumioNode means that the
+removal has not started.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>joinedAt</b></td>
+        <td>string</td>
+        <td>
+          JoinedAt is the time when this HumioNode first became Active. The operator never clears it. A
+pod that never answered skips the drain only if this is unset, because a node that joined before
+can have a new pod on its disk, with its data.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>nodeID</b></td>
+        <td>integer</td>
+        <td>
+          NodeID is the LogScale node number of the current pod. The operator reads it from the Server
+header of the pod's HTTP responses. A new pod resets it to zero, also on the same disk. Zero
+means unknown, because LogScale numbers nodes from 1. The Drain strategy uses only this number.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          ObservedGeneration is reserved. The operator does not set it, so it always reads 0. Do not use
+it to detect stale status.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>phase</b></td>
+        <td>enum</td>
+        <td>
+          Phase is the current lifecycle phase.<br/>
+          <br/>
+            <i>Enum</i>: Provisioning, Active, Removing, Unregistering, Replacing<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>podName</b></td>
+        <td>string</td>
+        <td>
+          PodName is the name of the pod that this node owns. It is empty until the pod exists.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>volumeClaimName</b></td>
+        <td>string</td>
+        <td>
+          VolumeClaimName is the PersistentVolumeClaim that the pod of this node mounts. The operator sets
+it when it creates the pod. It stays empty for a pool that uses no claim.
+
+A rebuilt pod mounts the same claim. LogScale keeps the identity of a node on its disk, so a
+pod with the same disk is the same node and keeps its data. A pod with a different disk is a new
+node and has no data. Two pods on one claim corrupt its data, so the operator never takes a claim
+that another pod holds. While a pod holds the claim, or the claim is being deleted, the node waits
+and writes a warning.
+
+If the API server reports the claim as gone, its data is gone. The node then takes a free claim,
+writes a VolumeClaimLost Event, and returns as a new LogScale node with no data.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioNode.status.conditions[index]
+<sup><sup>[↩ Parent](#humionodestatus)</sup></sup>
+
+
+
+Condition contains details for one aspect of the current state of this API Resource.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>lastTransitionTime</b></td>
+        <td>string</td>
+        <td>
+          lastTransitionTime is the last time the condition transitioned from one status to another.
+This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          message is a human readable message indicating details about the transition.
+This may be an empty string.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>reason</b></td>
+        <td>string</td>
+        <td>
+          reason contains a programmatic identifier indicating the reason for the condition's last transition.
+Producers of specific condition types may define expected values and meanings for this field,
+and whether the values are considered a guaranteed API.
+The value should be a CamelCase string.
+This field may not be empty.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>status</b></td>
+        <td>enum</td>
+        <td>
+          status of the condition, one of True, False, Unknown.<br/>
+          <br/>
+            <i>Enum</i>: True, False, Unknown<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>string</td>
+        <td>
+          type of condition in CamelCase or in foo.example.com/CamelCase.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          observedGeneration represents the .metadata.generation that the condition was set based upon.
+For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+with respect to the current state of the instance.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+            <i>Minimum</i>: 0<br/>
         </td>
         <td>false</td>
       </tr></tbody>

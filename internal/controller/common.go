@@ -20,6 +20,13 @@ import (
 // HumioFinalizer generic finalizer to add to resources
 const HumioFinalizer = "core.humio.com/finalizer"
 
+// HumioNodeFinalizer gates pod removal on the node's eviction strategy completing.
+//
+// It differs from HumioFinalizer, which means "clean this object up in LogScale". This one means
+// "keep this node's pod until its eviction strategy has run". With two strings, `kubectl get
+// humionode -o yaml` shows which finalizer holds a stuck resource.
+const HumioNodeFinalizer = "core.humio.com/node-lifecycle"
+
 // capabilityDropAll is the Linux capability name used to drop all capabilities in a SecurityContext
 const capabilityDropAll corev1.Capability = "ALL"
 
@@ -31,6 +38,33 @@ const ForceFinalizerAnnotation = "humio.com/force-finalize"
 
 // ForceFinalizerAnnotationValue is the value expected for the force-finalize annotation
 const ForceFinalizerAnnotationValue = "true"
+
+// ReplacePodAnnotation is the annotation key by which HumioCluster lets one HumioNode replace its pod.
+// Its value is the name of the pod that must go. ReplacePodUIDAnnotation holds that pod's UID, and the
+// HumioNode decides by the UID.
+//
+// A name covers both reasons a pod must go: out-of-date settings, and age. A revision cannot, because
+// an old pod carries the correct revision. A request that names a pod that has already gone counts
+// as done, so a repeat does no harm.
+//
+// This annotation alone sets the per-pool limit. HumioCluster starts no other replacement in the
+// pool while maxUnavailable nodes carry it. Do not read the Replacing phase for this: HumioCluster
+// writes the annotation first, so a phase check misses the gap and starts one replacement too many.
+//
+// The owning HumioNode removes the annotation, after the named pod has gone and its replacement is
+// Active. A replacement that never starts keeps the annotation and uses one of the maxUnavailable
+// slots of the pool. To end such a replacement, remove the annotation by hand.
+const ReplacePodAnnotation = "humio.com/replace-pod"
+
+// ReplacePodUIDAnnotation goes with ReplacePodAnnotation and holds the UID of the pod that must go.
+//
+// A name does not identify the pod. With TLS, a new pod takes the name of the first free node
+// certificate, which can be the name of the pod just deleted. The HumioNode would then take its new
+// pod for the old one and delete it again. A pod UID is never reused.
+//
+// HumioCluster writes both keys in one update, and the HumioNode removes both in one update. For a
+// request with no UID, the HumioNode adds the UID just before its first delete.
+const ReplacePodUIDAnnotation = "humio.com/replace-pod-uid"
 
 // appNameLabelKey is the standard Kubernetes recommended label key for the application name
 const appNameLabelKey = "app.kubernetes.io/name"

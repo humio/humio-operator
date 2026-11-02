@@ -159,6 +159,8 @@ var _ = BeforeSuite(func() {
 		HumioClient: testHumioClient,
 		BaseLogger:  log,
 		Namespace:   testProcessNamespace,
+		// Without a Recorder the reconciler writes no Events, and a spec cannot check them.
+		Recorder: k8sManager.GetEventRecorderFor("humiocluster-controller"), //nolint:staticcheck // SA1019: GetEventRecorderFor is deprecated; migration to GetEventRecorder tracked as follow-up
 	}).SetupWithManager(k8sManager)
 	Expect(err).NotTo(HaveOccurred())
 
@@ -301,8 +303,8 @@ func constructBasicMultiNodePoolHumioCluster(key types.NamespacedName, numberOfA
 	nodeSpec := suite.ConstructBasicNodeSpecForHumioCluster(key)
 	for i := 1; i <= numberOfAdditionalNodePools; i++ {
 		toCreate.Spec.NodePools = append(toCreate.Spec.NodePools, humiov1alpha1.HumioNodePoolSpec{
-			Name:          fmt.Sprintf("np-%d", i),
-			HumioNodeSpec: nodeSpec,
+			Name:            fmt.Sprintf("np-%d", i),
+			HumioNodeConfig: nodeSpec,
 		})
 	}
 

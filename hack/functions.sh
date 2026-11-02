@@ -19,7 +19,19 @@ PATH=$bin_dir/goinstall/bin:$bin_dir:/usr/local/go/bin:$PATH
 GOBIN=$bin_dir
 
 start_kind_cluster() {
-  if $kind get clusters | grep kind ; then
+  # grep -x, because an unrelated cluster whose name merely CONTAINS "kind" must not count as
+  # this one. The cluster created below is named exactly "kind". Do NOT add -q: this script runs
+  # under `set -o pipefail`, and -q makes grep exit on the first match, which SIGPIPEs
+  # `kind get clusters` and fails the whole pipeline, so an existing cluster reads as absent.
+  if $kind get clusters | grep -x kind ; then
+    # The cluster exists, but the current kubeconfig context may point at a completely
+    # different cluster. Every $kubectl and $helm call in this script is context-sensitive and
+    # none of them pass --context, so without this switch a rerun installs charts, server-side
+    # applies the CRDs and runs the test pod against whatever cluster happens to be selected —
+    # and cleanup_kind_cluster then DELETES the CRDs there, cascading to every Humio CR in that
+    # cluster.
+    $kubectl config use-context kind-kind
+
     if ! $kubectl get daemonset -n kube-system kindnet ; then
       echo "Cluster unavailable or not using a kind cluster. Only kind clusters are supported!"
       exit 1
@@ -50,6 +62,17 @@ cleanup_kind_cluster() {
   fi
 }
 
+# Re-sign a freshly downloaded binary with an ad-hoc signature.
+#
+# On Apple Silicon a curl'ed Mach-O arm64 binary is SIGKILLed on first exec (exit 137) even
+# though `codesign -v` reports its shipped signature as valid. Re-signing it ad-hoc is what
+# makes it runnable; `xattr -cr` does NOT (Darwin 25.6.0). Without this,
+# every install_* function below downloads a binary that the next line cannot run.
+sign_if_darwin() {
+  [ "$(uname -o)" = Darwin ] || return 0
+  codesign --force --sign - "$1"
+}
+
 install_kind() {
   if [ -f $kind ]; then
     $kind version | grep -E "^kind v${kind_version}" && return
@@ -68,12 +91,16 @@ install_kind() {
     [ $(uname -m) = aarch64 ] && curl -Lo $kind https://kind.sigs.k8s.io/dl/v${kind_version}/kind-linux-arm64
   fi
   chmod +x $kind
+  sign_if_darwin $kind
   $kind version
 }
 
 install_kubectl() {
   if [ -f $kubectl ]; then
-    $kubectl version --client | grep "GitVersion:\"v${kubectl_version}\"" && return
+    # The old `GitVersion:"v..."` form this used to grep for
+    # has not been printed by `kubectl version --client` for several releases, so the check
+    # never matched and kubectl was re-downloaded on every run.
+    $kubectl version --client | grep -E "^Client Version: v${kubectl_version}$" && return
   fi
 
   if [ $(uname -o) = Darwin ]; then
@@ -90,6 +117,7 @@ install_kubectl() {
   fi
   chmod +x $kubectl
   [ "$(uname -o)" = Darwin ] && xattr -cr $kubectl 2>/dev/null || true
+  sign_if_darwin $kubectl
   $kubectl version --client
 }
 
@@ -112,6 +140,7 @@ install_helm() {
   fi
   rm $helm.tar.gz
   chmod +x $helm
+  sign_if_darwin $helm
   $helm version
 }
 
@@ -129,6 +158,7 @@ install_jq() {
     [ $(uname -m) = aarch64 ] && curl -Lo $jq https://github.com/jqlang/jq/releases/download/jq-${jq_version}/jq-linux-arm64
   fi
   chmod +x $jq
+  sign_if_darwin $jq
   $jq --version
 }
 
@@ -146,6 +176,7 @@ install_yq() {
     [ $(uname -m) = aarch64 ] && curl -Lo $yq https://github.com/mikefarah/yq/releases/download/v${yq_version}/yq_linux_arm64
   fi
   chmod +x $yq
+  sign_if_darwin $yq
   $yq --version
 }
 

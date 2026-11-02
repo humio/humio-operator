@@ -261,7 +261,7 @@ func TestConstructPDB_Integration(t *testing.T) {
 				clusterName: baseHC.Name,
 				namespace:   baseHC.Namespace,
 				state:       tc.state,
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: tc.nodeCount,
 				},
 			}

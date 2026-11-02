@@ -147,7 +147,7 @@ func TestIsClusterStable(t *testing.T) {
 					nodePoolName: np.name,
 					namespace:    "default",
 					state:        np.state,
-					humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: &nc,
 					},
 				}
@@ -166,11 +166,11 @@ func TestIsClusterStable(t *testing.T) {
 		now := metav1.Now()
 		nc := int32(3)
 		pool := &HumioNodePool{
-			clusterName:   "test-cluster",
-			nodePoolName:  "test-cluster",
-			namespace:     "default",
-			state:         humiov1alpha1.HumioClusterStateRunning,
-			humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: &nc},
+			clusterName:     "test-cluster",
+			nodePoolName:    "test-cluster",
+			namespace:       "default",
+			state:           humiov1alpha1.HumioClusterStateRunning,
+			humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: &nc},
 		}
 		terminatingPod := &corev1.Pod{
 			ObjectMeta: metav1.ObjectMeta{

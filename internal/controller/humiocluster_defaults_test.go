@@ -103,7 +103,7 @@ var _ = Describe("HumioCluster Defaults", func() {
 	Context("Humio Cluster with overriding PUBLIC_URL", func() {
 		It("Should handle cluster defaults correctly", func() {
 			spec := humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					EnvironmentVariables: []corev1.EnvVar{
 						{
 							Name:  "PUBLIC_URL",
@@ -168,7 +168,7 @@ var _ = Describe("HumioCluster Defaults", func() {
 				}
 				toCreate := &humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							Image: image,
 						},
 					},
@@ -335,7 +335,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -358,7 +358,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -387,7 +387,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -412,7 +412,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -455,7 +455,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							Resources: corev1.ResourceRequirements{
 								Limits: corev1.ResourceList{
 									corev1.ResourceCPU: *resource.NewMilliQuantity(100, resource.DecimalSI),
@@ -478,7 +478,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							DisableInitContainer: true,
 						},
 					},
@@ -497,7 +497,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							DisableInitContainer: true,
 							Resources: corev1.ResourceRequirements{
 								Limits: corev1.ResourceList{
@@ -520,7 +520,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -548,7 +548,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "USING_EPHEMERAL_DISKS",
@@ -576,7 +576,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "CORES",
@@ -600,7 +600,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "CORES",
@@ -624,7 +624,7 @@ func Test_constructContainerArgs(t *testing.T) {
 			fields{
 				&humiov1alpha1.HumioCluster{
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							EnvironmentVariables: []corev1.EnvVar{
 								{
 									Name:  "CORES",
@@ -685,7 +685,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should copy DependencyCheck field in NewHumioNodeManagerFromHumioCluster", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						DependencyCheck: &humiov1alpha1.DependencyCheckConfig{
 							Enforcement:          "required",
 							TimeoutSeconds:       300,
@@ -709,7 +709,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should copy DependencyCheck field in NewHumioNodeManagerFromHumioNodePool", func() {
 			hc := &humiov1alpha1.HumioCluster{}
 			hnpSpec := &humiov1alpha1.HumioNodePoolSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					DependencyCheck: &humiov1alpha1.DependencyCheckConfig{
 						Enforcement:          "advisory",
 						TimeoutSeconds:       600,
@@ -732,7 +732,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should handle nil DependencyCheck (backward compatibility)", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						DependencyCheck: nil,
 					},
 				},
@@ -749,7 +749,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should treat enforcement=disabled as disabled", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						DependencyCheck: &humiov1alpha1.DependencyCheckConfig{
 							Enforcement: "disabled",
 						},
@@ -768,7 +768,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should treat empty enforcement as enabled (defaults to required at runtime)", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						DependencyCheck: &humiov1alpha1.DependencyCheckConfig{},
 					},
 				},
@@ -787,7 +787,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should use init mode when dependency check is disabled", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 					},
 				},
@@ -813,7 +813,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should use init-with-checks mode when dependency check is enabled", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "KAFKA_SERVERS", Value: "kafka:9092"},
@@ -849,7 +849,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should auto-discover Kafka check from KAFKA_SERVERS env var", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "KAFKA_SERVERS", Value: "kafka-1:9092,kafka-2:9092"},
@@ -893,7 +893,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should auto-discover S3 check from S3_STORAGE_BUCKET env var", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "S3_STORAGE_BUCKET", Value: "my-bucket"},
@@ -933,7 +933,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should auto-discover GCS check from GCP_STORAGE_BUCKET env var", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "GCP_STORAGE_BUCKET", Value: "my-gcs-bucket"},
@@ -968,7 +968,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should auto-discover multiple checks simultaneously", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "KAFKA_SERVERS", Value: "kafka:9092"},
@@ -1005,7 +1005,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should exclude checks listed in Exclude", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "KAFKA_SERVERS", Value: "kafka:9092"},
@@ -1040,7 +1040,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 			secretName := "my-s3-secret"
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						DependencyCheck: &humiov1alpha1.DependencyCheckConfig{
 							Enforcement:          "required",
@@ -1101,7 +1101,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should forward ValueFrom entries from EnvironmentVariables as-is to the init container", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{
@@ -1144,7 +1144,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should not emit DEPENDENCY_CHECK_TIMEOUT when TimeoutSeconds is zero", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						DependencyCheck: &humiov1alpha1.DependencyCheckConfig{
 							Enforcement: "required",
@@ -1231,7 +1231,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should use base resource limits without dependency checks", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 					},
 				},
@@ -1256,7 +1256,7 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 		It("Should increase resource limits with dependency checks enabled", func() {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: versions.DefaultHumioImageVersion(),
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "KAFKA_SERVERS", Value: "kafka:9092"},
@@ -1291,27 +1291,27 @@ var _ = Describe("HumioCluster Dependency Check", func() {
 func TestGetNodeCount_NilPointer(t *testing.T) {
 	tests := []struct {
 		name     string
-		spec     humiov1alpha1.HumioNodeSpec
+		spec     humiov1alpha1.HumioNodeConfig
 		expected int
 	}{
 		{
 			name:     "explicit value",
-			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(5))},
+			spec:     humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(5))},
 			expected: 5,
 		},
 		{
 			name:     "explicit zero",
-			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(0))},
+			spec:     humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(0))},
 			expected: 0,
 		},
 		{
 			name:     "nil default",
-			spec:     humiov1alpha1.HumioNodeSpec{NodeCount: nil},
+			spec:     humiov1alpha1.HumioNodeConfig{NodeCount: nil},
 			expected: 2,
 		},
 		{
 			name: "nil with autoscaling min",
-			spec: humiov1alpha1.HumioNodeSpec{
+			spec: humiov1alpha1.HumioNodeConfig{
 				NodeCount:   nil,
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
 			},
@@ -1321,7 +1321,7 @@ func TestGetNodeCount_NilPointer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hnp := &HumioNodePool{humioNodeSpec: tt.spec}
+			hnp := &HumioNodePool{humioNodeConfig: tt.spec}
 			result := hnp.GetNodeCount()
 			assert.Equal(t, tt.expected, result)
 		})
@@ -1349,7 +1349,7 @@ func TestRoleConstants(t *testing.T) {
 
 func TestGetNodePoolFeatureAllowedAPIRequestTypes_IngestOnly(t *testing.T) {
 	hnp := &HumioNodePool{
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{Name: "NODE_ROLES", Value: "ingestonly"},
 			},
@@ -1366,7 +1366,7 @@ func TestGetNodePoolFeatureAllowedAPIRequestTypes_IngestOnly(t *testing.T) {
 
 func TestGetNodePoolFeatureAllowedAPIRequestTypes_LightweightIngestOnly(t *testing.T) {
 	hnp := &HumioNodePool{
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{Name: "NODE_ROLES", Value: "lightweightingestonly"},
 			},
@@ -1396,7 +1396,7 @@ func TestGetNodePoolFeatureAllowedAPIRequestTypes_NonIngest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			hnp := &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					EnvironmentVariables: tt.envVars,
 					NodePoolFeatures: humiov1alpha1.HumioNodePoolFeatures{
 						AllowedAPIRequestTypes: nil,
@@ -1441,7 +1441,7 @@ func TestGetNodePoolFeatureAllowedAPIRequestTypes_ExplicitOverride(t *testing.T)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			hnp := &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					EnvironmentVariables: []corev1.EnvVar{
 						{Name: "NODE_ROLES", Value: tt.nodeRoles},
 					},
@@ -1475,7 +1475,7 @@ func TestGetNodePoolFeatureAllowedAPIRequestTypes_ValueFrom(t *testing.T) {
 	// Ingest-only pool using ValueFrom gets OperatorInternal (broken behavior)
 	// User MUST set AllowedAPIRequestTypes: [] explicitly to exclude from service
 	hnp := &HumioNodePool{
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{
 					Name: "NODE_ROLES",
@@ -1519,7 +1519,7 @@ func TestGetWorkloadTypes_AutoDerive(t *testing.T) {
 				envVars = []corev1.EnvVar{{Name: "NODE_ROLES", Value: tt.envValue}}
 			}
 			hnp := &HumioNodePool{
-				humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					EnvironmentVariables: envVars,
 				},
 			}
@@ -1532,7 +1532,7 @@ func TestGetWorkloadTypes_AutoDerive(t *testing.T) {
 func TestGetWorkloadTypes_ExplicitOverride(t *testing.T) {
 	override := []string{"custom-type"}
 	hnp := &HumioNodePool{
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{Name: "NODE_ROLES", Value: "all"},
 			},
@@ -1546,7 +1546,7 @@ func TestGetWorkloadTypes_ExplicitOverride(t *testing.T) {
 func TestGetPodLabels_WorkloadTypeLabels(t *testing.T) {
 	hnp := &HumioNodePool{
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{Name: "NODE_ROLES", Value: "all"},
 			},
@@ -1561,7 +1561,7 @@ func TestGetPodLabels_WorkloadTypeLabels(t *testing.T) {
 func TestGetPodLabels_NoWorkloadLabelsWhenDisabled(t *testing.T) {
 	hnp := &HumioNodePool{
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			EnvironmentVariables: []corev1.EnvVar{
 				{Name: "NODE_ROLES", Value: "all"},
 			},
@@ -1577,19 +1577,19 @@ func TestGetPodLabels_NoWorkloadLabelsWhenDisabled(t *testing.T) {
 
 func TestNodePoolServiceEnabled(t *testing.T) {
 	t.Run("nil defaults to true", func(t *testing.T) {
-		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{}}
+		hnp := &HumioNodePool{humioNodeConfig: humiov1alpha1.HumioNodeConfig{}}
 		assert.True(t, hnp.NodePoolServiceEnabled())
 	})
 
 	t.Run("explicit true", func(t *testing.T) {
 		trueVal := true
-		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{EnableNodePoolService: &trueVal}}
+		hnp := &HumioNodePool{humioNodeConfig: humiov1alpha1.HumioNodeConfig{EnableNodePoolService: &trueVal}}
 		assert.True(t, hnp.NodePoolServiceEnabled())
 	})
 
 	t.Run("explicit false", func(t *testing.T) {
 		falseVal := false
-		hnp := &HumioNodePool{humioNodeSpec: humiov1alpha1.HumioNodeSpec{EnableNodePoolService: &falseVal}}
+		hnp := &HumioNodePool{humioNodeConfig: humiov1alpha1.HumioNodeConfig{EnableNodePoolService: &falseVal}}
 		assert.False(t, hnp.NodePoolServiceEnabled())
 	})
 }
@@ -1602,39 +1602,39 @@ func TestNodePoolFilterIsConfigured(t *testing.T) {
 	}{
 		{
 			name:     "explicit pool with positive count",
-			pool:     &HumioNodePool{nodePoolName: "digest", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(3))}},
+			pool:     &HumioNodePool{nodePoolName: "digest", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(3))}},
 			expected: true,
 		},
 		{
 			name:     "explicit pool with zero count",
-			pool:     &HumioNodePool{nodePoolName: "ingest", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(0))}},
+			pool:     &HumioNodePool{nodePoolName: "ingest", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(0))}},
 			expected: true,
 		},
 		{
 			name:     "explicit pool with nil count",
-			pool:     &HumioNodePool{nodePoolName: "digest", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: nil}},
+			pool:     &HumioNodePool{nodePoolName: "digest", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: nil}},
 			expected: true,
 		},
 		{
 			name:     "default pool with explicit count",
-			pool:     &HumioNodePool{nodePoolName: "", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(5))}},
+			pool:     &HumioNodePool{nodePoolName: "", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(5))}},
 			expected: true,
 		},
 		{
 			name:     "default pool with explicit zero",
-			pool:     &HumioNodePool{nodePoolName: "", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(0))}},
+			pool:     &HumioNodePool{nodePoolName: "", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(0))}},
 			expected: true,
 		},
 		{
 			name: "default pool with autoscaling",
-			pool: &HumioNodePool{nodePoolName: "", humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			pool: &HumioNodePool{nodePoolName: "", humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(1)), MaxReplicas: 5},
 			}},
 			expected: true,
 		},
 		{
 			name:     "phantom default pool",
-			pool:     &HumioNodePool{nodePoolName: "", humioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: nil}},
+			pool:     &HumioNodePool{nodePoolName: "", humioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: nil}},
 			expected: false,
 		},
 	}
@@ -1643,5 +1643,198 @@ func TestNodePoolFilterIsConfigured(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, NodePoolFilterIsConfigured(tt.pool))
 		})
+	}
+}
+
+func TestGetEvictionStrategy(t *testing.T) {
+	tests := []struct {
+		name     string
+		strategy string
+		want     string
+	}{
+		{"explicit Immediate", humiov1alpha1.HumioNodeEvictionStrategyImmediate, "Immediate"},
+		{"explicit DrainTimeout", humiov1alpha1.HumioNodeEvictionStrategyDrainTimeout, "DrainTimeout"},
+		{"explicit Drain", humiov1alpha1.HumioNodeEvictionStrategyDrain, "Drain"},
+		// Do not change this row to Drain. The CRD default is Drain and this fallback is Immediate, on purpose.
+		// A HumioNodePool can come from a spec that never passed admission, and this test builds one.
+		// Such a pool must not inherit a wait with no time limit. The empty string matches no case in the deletion branch,
+		// so a node with it would wait for ever.
+		{"unset falls back to Immediate, NOT to the CRD default", "", "Immediate"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{EvictionStrategy: tt.strategy},
+			}
+			if got := hnp.GetEvictionStrategy(); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGetDrainTimeoutSeconds(t *testing.T) {
+	tests := []struct {
+		name    string
+		seconds int32
+		want    int32
+	}{
+		{"explicit value", 60, 60},
+		// Zero reads as "expire immediately". Without the fallback, DrainTimeout would degrade to Immediate without any error.
+		{"unset falls back to the default", 0, humiov1alpha1.DefaultDrainTimeoutSeconds},
+		{"negative falls back to the default", -1, humiov1alpha1.DefaultDrainTimeoutSeconds},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{DrainTimeoutSeconds: tt.seconds},
+			}
+			if got := hnp.GetDrainTimeoutSeconds(); got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestEvictionStrategyNotInheritedByNamedPool checks that nodePools[].spec does not inherit top-level values.
+// A named pool that sets no strategy gets the CRD default, not the cluster's choice.
+func TestEvictionStrategyNotInheritedByNamedPool(t *testing.T) {
+	hc := &humiov1alpha1.HumioCluster{
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
+				EvictionStrategy:    humiov1alpha1.HumioNodeEvictionStrategyDrainTimeout,
+				DrainTimeoutSeconds: 42,
+			},
+		},
+	}
+
+	defaultPool := NewHumioNodeManagerFromHumioCluster(hc)
+	if got := defaultPool.GetEvictionStrategy(); got != humiov1alpha1.HumioNodeEvictionStrategyDrainTimeout {
+		t.Errorf("default pool: got %q, want DrainTimeout from the top-level spec", got)
+	}
+	if got := defaultPool.GetDrainTimeoutSeconds(); got != 42 {
+		t.Errorf("default pool: got %d, want 42 from the top-level spec", got)
+	}
+
+	namedPool := NewHumioNodeManagerFromHumioNodePool(hc, &humiov1alpha1.HumioNodePoolSpec{
+		Name:            "ingest-only",
+		HumioNodeConfig: humiov1alpha1.HumioNodeConfig{},
+	})
+	if got := namedPool.GetEvictionStrategy(); got != humiov1alpha1.HumioNodeEvictionStrategyImmediate {
+		// Immediate, not Drain, and not the top-level DrainTimeout. This pool never passed admission, so the Go fallback answers.
+		// On a real cluster the API server writes Drain here. Both are correct.
+		t.Errorf("named pool: got %q, want Immediate — top-level values are not inherited, and the Go "+
+			"fallback is Immediate even though the CRD default is Drain", got)
+	}
+	if got := namedPool.GetDrainTimeoutSeconds(); got != humiov1alpha1.DefaultDrainTimeoutSeconds {
+		t.Errorf("named pool: got %d, want the default — top-level values are not inherited", got)
+	}
+}
+
+func TestGetJoinStrategy(t *testing.T) {
+	tests := []struct {
+		name     string
+		strategy string
+		want     string
+	}{
+		{"explicit PodReady", humiov1alpha1.HumioNodeJoinStrategyPodReady, "PodReady"},
+		{"explicit Timeout", humiov1alpha1.HumioNodeJoinStrategyTimeout, "Timeout"},
+		{"unset falls back to PodReady", "", "PodReady"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{JoinStrategy: tt.strategy},
+			}
+			if got := hnp.GetJoinStrategy(); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGetJoinTimeoutSeconds(t *testing.T) {
+	tests := []struct {
+		name    string
+		seconds int32
+		want    int32
+	}{
+		{"explicit value", 90, 90},
+		// The API server refuses Timeout with no time. A pool that never passed admission reads 0,
+		// which ends the wait at once: the same behaviour as PodReady, so no node waits for ever.
+		{"unset is no wait", 0, 0},
+		{"negative is no wait", -1, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{JoinTimeoutSeconds: tt.seconds},
+			}
+			if got := hnp.GetJoinTimeoutSeconds(); got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGetJoinBatchSize(t *testing.T) {
+	tests := []struct {
+		name string
+		size int32
+		want int32
+	}{
+		{"explicit value", 5, 5},
+		// A pool stored before the field existed never received the CRD default. Batching it costs
+		// speed only, so the Go fallback equals the CRD default.
+		{"unset falls back to the default", 0, humiov1alpha1.DefaultJoinBatchSize},
+		{"negative falls back to the default", -1, humiov1alpha1.DefaultJoinBatchSize},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hnp := &HumioNodePool{
+				humioNodeConfig: humiov1alpha1.HumioNodeConfig{JoinBatchSize: tt.size},
+			}
+			if got := hnp.GetJoinBatchSize(); got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// A named pool reads only its own join settings. The top-level values reach the default pool only.
+func TestJoinSettingsNotInheritedByNamedPool(t *testing.T) {
+	hc := &humiov1alpha1.HumioCluster{
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
+				JoinStrategy:       humiov1alpha1.HumioNodeJoinStrategyTimeout,
+				JoinTimeoutSeconds: 42,
+				JoinBatchSize:      7,
+			},
+		},
+	}
+
+	defaultPool := NewHumioNodeManagerFromHumioCluster(hc)
+	if got := defaultPool.GetJoinStrategy(); got != humiov1alpha1.HumioNodeJoinStrategyTimeout {
+		t.Errorf("default pool: got %q, want Timeout from the top-level spec", got)
+	}
+	if got := defaultPool.GetJoinTimeoutSeconds(); got != 42 {
+		t.Errorf("default pool: got %d, want 42 from the top-level spec", got)
+	}
+	if got := defaultPool.GetJoinBatchSize(); got != 7 {
+		t.Errorf("default pool: got %d, want 7 from the top-level spec", got)
+	}
+
+	namedPool := NewHumioNodeManagerFromHumioNodePool(hc, &humiov1alpha1.HumioNodePoolSpec{
+		Name:            "ingest-only",
+		HumioNodeConfig: humiov1alpha1.HumioNodeConfig{},
+	})
+	if got := namedPool.GetJoinStrategy(); got != humiov1alpha1.HumioNodeJoinStrategyPodReady {
+		t.Errorf("named pool: got %q, want PodReady — top-level values are not inherited", got)
+	}
+	if got := namedPool.GetJoinTimeoutSeconds(); got != 0 {
+		t.Errorf("named pool: got %d, want 0 — top-level values are not inherited", got)
+	}
+	if got := namedPool.GetJoinBatchSize(); got != humiov1alpha1.DefaultJoinBatchSize {
+		t.Errorf("named pool: got %d, want the default — top-level values are not inherited", got)
 	}
 }

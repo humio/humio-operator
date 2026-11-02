@@ -104,7 +104,7 @@ func TestShouldUseExtraKafkaConfigsFile(t *testing.T) {
 					Namespace: "default",
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:             tc.image,
 						ExtraKafkaConfigs: tc.extraKafkaConfigs,
 					},
@@ -286,7 +286,7 @@ func TestConstructPodExtraKafkaConfigsVersionAware(t *testing.T) {
 					Namespace: "default",
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:             tc.image,
 						ExtraKafkaConfigs: tc.extraKafkaConfigs,
 					},
@@ -502,7 +502,7 @@ func TestShouldUseExtraKafkaConfigsFileEdgeCases(t *testing.T) {
 					Namespace: "default",
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:             tc.image,
 						ExtraKafkaConfigs: tc.extraKafkaConfigs,
 					},
@@ -781,7 +781,7 @@ bootstrap.servers=kafka:9092`,
 					Namespace: "default",
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:             tc.image,
 						ExtraKafkaConfigs: tc.extraKafkaConfigs,
 					},

@@ -5,6 +5,7 @@ query GetCluster {
             zone
             uri
             isAvailable
+            consideredAliveUntil
         }
     }
 }

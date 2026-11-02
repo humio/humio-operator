@@ -56,7 +56,7 @@ func TestOrphanEviction_SinglePool(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -101,7 +101,7 @@ func TestOrphanEviction_MultipleOrphans(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -158,7 +158,7 @@ func TestOrphanEviction_GuardClause_BlocksDeletion(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -221,7 +221,7 @@ func TestOrphanEviction_GuardClause_AllowsDeletion(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -280,7 +280,7 @@ func TestOrphanEviction_ChurnPrevention(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -352,7 +352,7 @@ func TestOrphanEviction_ResourceCleanup_GatedByFeatureFlag(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -548,7 +548,7 @@ func TestOrphanEviction_GuardClause_NilPodsDefersCleanup(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -613,7 +613,7 @@ func TestOrphanEviction_CleanupDisabled_PoolRetainedInStatus(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{Name: "pool-a"},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 			// EnableOrphanedResourceCleanup intentionally NOT set (defaults to false)

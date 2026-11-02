@@ -354,7 +354,7 @@ var _ = Describe("Telemetry Integration Validation", Label("envtest", "dummy", "
 					Namespace: testNamespace,
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:     "humio/humio-core:1.70.0",
 						NodeCount: ptr.To(int32(1)),
 					},
@@ -499,7 +499,7 @@ var _ = Describe("Telemetry Integration Validation", Label("envtest", "dummy", "
 						Namespace: testNamespace,
 					},
 					Spec: humiov1alpha1.HumioClusterSpec{
-						HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+						HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 							Image:     "humio/humio-core:1.70.0",
 							NodeCount: ptr.To(int32(1)),
 						},

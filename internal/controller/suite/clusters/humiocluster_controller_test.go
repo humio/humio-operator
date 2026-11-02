@@ -882,7 +882,7 @@ var _ = Describe("HumioCluster Controller", func() {
 				if err != nil {
 					return err
 				}
-				updatedHumioCluster.Spec.HumioNodeSpec.Affinity = corev1.Affinity{
+				updatedHumioCluster.Spec.HumioNodeConfig.Affinity = corev1.Affinity{
 					NodeAffinity: &corev1.NodeAffinity{
 						RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
 							NodeSelectorTerms: []corev1.NodeSelectorTerm{
@@ -933,7 +933,7 @@ var _ = Describe("HumioCluster Controller", func() {
 				if err != nil {
 					return err
 				}
-				updatedHumioCluster.Spec.HumioNodeSpec.Affinity = originalAffinity
+				updatedHumioCluster.Spec.HumioNodeConfig.Affinity = originalAffinity
 				return k8sClient.Update(ctx, &updatedHumioCluster)
 			}, testTimeout, suite.TestInterval).Should(Succeed())
 
@@ -4596,7 +4596,7 @@ var _ = Describe("HumioCluster Controller", func() {
 					Namespace: key.Namespace,
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(3)),
 						DataVolumeSource: corev1.VolumeSource{
 							EmptyDir: &corev1.EmptyDirVolumeSource{},
@@ -4648,7 +4648,7 @@ var _ = Describe("HumioCluster Controller", func() {
 					Namespace: key.Namespace,
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(3))},
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(3))},
 				},
 			}
 			ctx := context.Background()
@@ -7199,7 +7199,7 @@ var _ = Describe("HumioCluster Controller", func() {
 			validCluster.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "valid-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(2)),
 						DataVolumeSource: corev1.VolumeSource{
 							EmptyDir: &corev1.EmptyDirVolumeSource{},
@@ -7491,7 +7491,7 @@ var _ = Describe("HumioCluster Controller", func() {
 			updatedHumioCluster.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "pool1",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(2)),
 						PodDisruptionBudget: &humiov1alpha1.HumioPodDisruptionBudgetSpec{
 							MaxUnavailable: &maxUnavailable,
@@ -7500,7 +7500,7 @@ var _ = Describe("HumioCluster Controller", func() {
 				},
 				{
 					Name: "pool2",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(3)),
 						PodDisruptionBudget: &humiov1alpha1.HumioPodDisruptionBudgetSpec{
 							MinAvailable: &minAvailable,

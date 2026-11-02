@@ -19,7 +19,6 @@ package controller
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -36,8 +35,6 @@ import (
 	"github.com/humio/humio-operator/internal/kubernetes"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
-
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -65,19 +62,6 @@ var (
 	initContainerCPUChecks = resource.NewMilliQuantity(200, resource.DecimalSI)
 	initContainerMemChecks = resource.NewQuantity(128*1024*1024, resource.BinarySI)
 )
-
-type podAttachments struct {
-	dataVolumeSource              corev1.VolumeSource
-	initServiceAccountSecretName  string
-	envVarSourceData              *map[string]string
-	secretKeyIndex                map[string]string // envVarName -> secretName, for secret-sourced keys only
-	bootstrapTokenSecretReference bootstrapTokenSecret
-}
-
-type bootstrapTokenSecret struct {
-	hash            string
-	secretReference *corev1.SecretKeySelector
-}
 
 // ConstructContainerArgs returns the container arguments for the Humio pods. We want to grab a UUID from zookeeper
 // only when using ephemeral disks. If we're using persistent storage, then we rely on Humio to generate the UUID.
@@ -901,44 +885,6 @@ func sanitizePod(hnp *HumioNodePool, pod *corev1.Pod) *corev1.Pod {
 	return pod
 }
 
-func (r *HumioClusterReconciler) createPod(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool, attachments *podAttachments, newlyCreatedPods []corev1.Pod) (*corev1.Pod, error) {
-	podNameAndCertHash, err := findHumioNodeNameAndCertHash(ctx, r, hnp, newlyCreatedPods)
-	if err != nil {
-		return &corev1.Pod{}, r.logErrorAndReturn(err, "unable to find pod name")
-	}
-
-	bootstrapTokenHash, err := r.getDesiredBootstrapTokenHash(ctx, hc)
-	if err != nil {
-		return &corev1.Pod{}, r.logErrorAndReturn(err, "unable to find bootstrap token secret")
-	}
-	attachments.bootstrapTokenSecretReference.hash = bootstrapTokenHash
-
-	pod, err := ConstructPod(hnp, podNameAndCertHash.podName, attachments)
-	if err != nil {
-		return &corev1.Pod{}, r.logErrorAndReturn(err, "unable to construct pod")
-	}
-
-	if err := controllerutil.SetControllerReference(hc, pod, r.Scheme()); err != nil {
-		return &corev1.Pod{}, r.logErrorAndReturn(err, "could not set controller reference")
-	}
-	r.Log.Info(fmt.Sprintf("pod %s will use attachments %+v", pod.Name, attachments))
-	if hnp.TLSEnabled() {
-		pod.Annotations[CertificateHashAnnotation] = podNameAndCertHash.certificateHash
-	}
-	pod.Labels[kubernetes.PodMarkedForDataEviction] = helpers.FalseStr
-
-	r.Log.Info(fmt.Sprintf("creating pod %s with podRevision=%d and podHash=%s and managedFieldsTracker=%v",
-		pod.Name, hnp.GetDesiredPodRevision(), hnp.GetDesiredPodHash(), pod.GetManagedFields()))
-
-	err = r.Create(ctx, pod)
-	if err != nil {
-		return &corev1.Pod{}, err
-	}
-
-	r.Log.Info(fmt.Sprintf("successfully created pod %s with revision %d", pod.Name, hnp.GetDesiredPodRevision()))
-	return pod, nil
-}
-
 // waitForNewPods can be used to wait for new pods to be created after the create call is issued. It is important that
 // the previousPodList contains the list of pods prior to when the new pods were created
 func (r *HumioClusterReconciler) waitForNewPods(ctx context.Context, hnp *HumioNodePool, previousPodList []corev1.Pod, expectedPods []corev1.Pod) error {
@@ -1069,43 +1015,6 @@ type podNameAndCertificateHash struct {
 	podName, certificateHash string
 }
 
-func (r *HumioClusterReconciler) getDesiredBootstrapTokenHash(ctx context.Context, hc *humiov1alpha1.HumioCluster) (string, error) {
-	humioBootstrapTokens, err := kubernetes.ListHumioBootstrapTokens(ctx, r.Client, hc.GetNamespace(), kubernetes.LabelsForHumioBootstrapToken(hc.GetName()))
-	if err != nil {
-		return "", err
-	}
-
-	if len(humioBootstrapTokens) == 0 {
-		return "", fmt.Errorf("could not find bootstrap token matching labels %+v: %w", kubernetes.LabelsForHumioBootstrapToken(hc.GetName()), err)
-	}
-
-	if len(humioBootstrapTokens) > 1 {
-		var tokenNames []string
-		for _, token := range humioBootstrapTokens {
-			tokenNames = append(tokenNames, token.Name)
-		}
-		r.Log.Error(fmt.Errorf("multiple bootstrap tokens found"), fmt.Sprintf("found multiple bootstrap tokens (%v) with managedClusterName '%s'. Using the first token '%s'. Please remove duplicate bootstrap tokens or update their managedClusterName to reference different clusters", tokenNames, hc.GetName(), humioBootstrapTokens[0].Name))
-	}
-
-	if humioBootstrapTokens[0].Status.State != humiov1alpha1.HumioBootstrapTokenStateReady {
-		return "", fmt.Errorf("bootstrap token not ready. status=%s", humioBootstrapTokens[0].Status.State)
-	}
-
-	existingSecret := &corev1.Secret{}
-	if err := r.Get(ctx, types.NamespacedName{
-		Namespace: hc.GetNamespace(),
-		Name:      humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef.Name,
-	}, existingSecret); err != nil {
-		return "", fmt.Errorf("failed to get bootstrap token secret %s: %w",
-			humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef.Name, err)
-	}
-
-	if ok := string(existingSecret.Data[humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef.Key]); ok != "" {
-		return helpers.AsSHA256(string(existingSecret.Data[humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef.Key])), nil
-	}
-	return "", fmt.Errorf("bootstrap token %s does not have a value for key %s", humioBootstrapTokens[0].Name, humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef.Key)
-}
-
 // findHumioNodeNameAndCertHash looks up the name of a free node certificate to use and the hash of the certificate specification
 func findHumioNodeNameAndCertHash(ctx context.Context, c client.Client, hnp *HumioNodePool, newlyCreatedPods []corev1.Pod) (podNameAndCertificateHash, error) {
 	// if we do not have TLS enabled, append a random suffix
@@ -1160,69 +1069,6 @@ func findHumioNodeNameAndCertHash(ctx context.Context, c client.Client, hnp *Hum
 	}
 
 	return podNameAndCertificateHash{}, fmt.Errorf("found %d certificates but none of them are available to use", len(certificates))
-}
-
-func (r *HumioClusterReconciler) newPodAttachments(ctx context.Context, hnp *HumioNodePool, foundPodList []corev1.Pod, pvcClaimNamesInUse map[string]struct{}) (*podAttachments, error) {
-	pvcList, err := r.pvcList(ctx, hnp)
-	if err != nil {
-		return &podAttachments{}, fmt.Errorf("problem getting pvc list: %w", err)
-	}
-	r.Log.Info(fmt.Sprintf("attempting to get volume source, pvc count is %d, pod count is %d", len(pvcList), len(foundPodList)))
-	volumeSource, err := findAvailableVolumeSourceForPod(hnp, foundPodList, pvcList, pvcClaimNamesInUse)
-	if err != nil {
-		return &podAttachments{}, fmt.Errorf("unable to construct data volume source for HumioCluster: %w", err)
-	}
-	if volumeSource.PersistentVolumeClaim != nil {
-		pvcClaimNamesInUse[volumeSource.PersistentVolumeClaim.ClaimName] = struct{}{}
-	}
-
-	envVarSourceData, secretKeyIndex, err := r.getEnvVarSource(ctx, hnp)
-	if err != nil {
-		return &podAttachments{}, fmt.Errorf("unable to create Pod for HumioCluster: %w", err)
-	}
-
-	key := types.NamespacedName{
-		Name:      hnp.GetClusterName(),
-		Namespace: hnp.GetNamespace(),
-	}
-	hbt := &humiov1alpha1.HumioBootstrapToken{}
-	err = r.Get(ctx, key, hbt)
-	if err != nil {
-		return &podAttachments{}, fmt.Errorf("unable to create Pod for HumioCluster. could not find HumioBootstrapToken: %w", err)
-	}
-
-	if hbt.Status.HashedTokenSecretKeyRef.SecretKeyRef == nil {
-		return &podAttachments{}, fmt.Errorf("unable to create Pod for HumioCluster: %w", fmt.Errorf("bootstraptoken %s does not contain a status for the hashed token secret reference", hnp.GetBootstrapTokenName()))
-	}
-
-	if hnp.InitContainerDisabled() {
-		return &podAttachments{
-			dataVolumeSource: volumeSource,
-			envVarSourceData: envVarSourceData,
-			secretKeyIndex:   secretKeyIndex,
-			bootstrapTokenSecretReference: bootstrapTokenSecret{
-				secretReference: hbt.Status.HashedTokenSecretKeyRef.SecretKeyRef,
-			},
-		}, nil
-	}
-
-	initSASecretName, err := r.getInitServiceAccountSecretName(ctx, hnp)
-	if err != nil {
-		return &podAttachments{}, fmt.Errorf("unable get init service account secret for HumioCluster: %w", err)
-	}
-	if initSASecretName == "" {
-		return &podAttachments{}, errors.New("unable to create Pod for HumioCluster: the init service account secret does not exist")
-	}
-
-	return &podAttachments{
-		dataVolumeSource:             volumeSource,
-		initServiceAccountSecretName: initSASecretName,
-		envVarSourceData:             envVarSourceData,
-		secretKeyIndex:               secretKeyIndex,
-		bootstrapTokenSecretReference: bootstrapTokenSecret{
-			secretReference: hbt.Status.HashedTokenSecretKeyRef.SecretKeyRef,
-		},
-	}, nil
 }
 
 func (r *HumioClusterReconciler) getPodStatusList(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnps []*HumioNodePool) (humiov1alpha1.HumioPodStatusList, error) {

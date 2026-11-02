@@ -110,7 +110,7 @@ func (f *reconcileFixture) pool(state string) *HumioNodePool {
 		nodePoolName: "ingest",
 		namespace:    testHCNamespace,
 		state:        state,
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: &nc,
 		},
 	}

@@ -33,6 +33,12 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - pods/status
+  verbs:
+  - patch
+- apiGroups:
+  - ""
+  resources:
   - nodes
   verbs:
   - get
@@ -210,6 +216,9 @@ rules:
   - humionodepools/finalizers
   - humionodepools/status
   - humionodepools/scale
+  - humionodes
+  - humionodes/finalizers
+  - humionodes/status
   - humiosavedqueries
   - humiosavedqueries/finalizers
   - humiosavedqueries/status

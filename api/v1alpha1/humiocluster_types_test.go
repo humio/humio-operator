@@ -214,13 +214,13 @@ func TestAutoscalingSpec_JSONDeserialization(t *testing.T) {
 func TestNodeCount_JSONSerialization(t *testing.T) {
 	tests := []struct {
 		name              string
-		spec              HumioNodeSpec
+		spec              HumioNodeConfig
 		expectedNodeCount *int32
 		expectFieldOmit   bool
 	}{
 		{
 			name: "explicit nodeCount 3",
-			spec: HumioNodeSpec{
+			spec: HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 			},
 			expectedNodeCount: ptr.To(int32(3)),
@@ -228,7 +228,7 @@ func TestNodeCount_JSONSerialization(t *testing.T) {
 		},
 		{
 			name: "explicit nodeCount 0",
-			spec: HumioNodeSpec{
+			spec: HumioNodeConfig{
 				NodeCount: ptr.To(int32(0)),
 			},
 			expectedNodeCount: ptr.To(int32(0)),
@@ -236,7 +236,7 @@ func TestNodeCount_JSONSerialization(t *testing.T) {
 		},
 		{
 			name: "nil nodeCount",
-			spec: HumioNodeSpec{
+			spec: HumioNodeConfig{
 				NodeCount: nil,
 			},
 			expectedNodeCount: nil,
@@ -289,33 +289,33 @@ func TestNodeCount_JSONDeserialization(t *testing.T) {
 	tests := []struct {
 		name     string
 		input    string
-		expected HumioNodeSpec
+		expected HumioNodeConfig
 	}{
 		{
 			name:  "nodeCount 5 present",
 			input: `{"nodeCount":5}`,
-			expected: HumioNodeSpec{
+			expected: HumioNodeConfig{
 				NodeCount: ptr.To(int32(5)),
 			},
 		},
 		{
 			name:  "nodeCount 0 present",
 			input: `{"nodeCount":0}`,
-			expected: HumioNodeSpec{
+			expected: HumioNodeConfig{
 				NodeCount: ptr.To(int32(0)),
 			},
 		},
 		{
 			name:  "nodeCount omitted",
 			input: `{}`,
-			expected: HumioNodeSpec{
+			expected: HumioNodeConfig{
 				NodeCount: nil,
 			},
 		},
 		{
 			name:  "nodeCount explicitly null",
 			input: `{"nodeCount":null}`,
-			expected: HumioNodeSpec{
+			expected: HumioNodeConfig{
 				NodeCount: nil,
 			},
 		},
@@ -323,7 +323,7 @@ func TestNodeCount_JSONDeserialization(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var spec HumioNodeSpec
+			var spec HumioNodeConfig
 			err := json.Unmarshal([]byte(tt.input), &spec)
 			if err != nil {
 				t.Fatalf("json.Unmarshal failed: %v", err)
@@ -344,8 +344,8 @@ func TestNodeCount_JSONDeserialization(t *testing.T) {
 	}
 }
 
-func TestHumioNodeSpec_WithAutoscaling(t *testing.T) {
-	spec := HumioNodeSpec{
+func TestHumioNodeConfig_WithAutoscaling(t *testing.T) {
+	spec := HumioNodeConfig{
 		NodeCount: nil,
 		Autoscaling: &AutoscalingSpec{
 			MinReplicas: ptr.To(int32(2)),
@@ -375,8 +375,8 @@ func TestHumioNodeSpec_WithAutoscaling(t *testing.T) {
 	}
 }
 
-func TestHumioNodeSpec_WithoutAutoscaling(t *testing.T) {
-	spec := HumioNodeSpec{
+func TestHumioNodeConfig_WithoutAutoscaling(t *testing.T) {
+	spec := HumioNodeConfig{
 		NodeCount:   ptr.To(int32(3)),
 		Autoscaling: nil,
 	}
@@ -395,22 +395,22 @@ func TestHumioNodeSpec_WithoutAutoscaling(t *testing.T) {
 	}
 }
 
-func TestHumioNodeSpecDNSFields(t *testing.T) {
+func TestHumioNodeConfigDNSFields(t *testing.T) {
 	tests := []struct {
 		name              string
-		spec              HumioNodeSpec
+		spec              HumioNodeConfig
 		expectedPolicy    corev1.DNSPolicy
 		expectedConfigNil bool
 	}{
 		{
 			name:              "unset dns fields",
-			spec:              HumioNodeSpec{},
+			spec:              HumioNodeConfig{},
 			expectedPolicy:    "",
 			expectedConfigNil: true,
 		},
 		{
 			name: "dnsPolicy set to None",
-			spec: HumioNodeSpec{
+			spec: HumioNodeConfig{
 				DNSPolicy: "None",
 			},
 			expectedPolicy:    "None",
@@ -418,7 +418,7 @@ func TestHumioNodeSpecDNSFields(t *testing.T) {
 		},
 		{
 			name: "dnsConfig set with nameservers",
-			spec: HumioNodeSpec{
+			spec: HumioNodeConfig{
 				DNSConfig: &corev1.PodDNSConfig{
 					Nameservers: []string{"1.1.1.1"},
 				},

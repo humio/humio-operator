@@ -85,8 +85,55 @@ type ClientMock struct {
 	EventForwarder         map[resourceKey]humiographql.KafkaEventForwarderDetails
 }
 
+// EvictionCall records one SetIsBeingEvicted call.
+type EvictionCall struct {
+	Vhost          int
+	IsBeingEvicted bool
+}
+
+// EvictionMock holds the node-eviction state of this test double and counts the calls made to it.
+//
+// It answers for every node at once, not for each node. Set the fields a test needs, run the code,
+// then read the counters. Do not grow it into a copy of LogScale.
+type EvictionMock struct {
+	// Nodes is what GetCluster reports. The legacy path maps a pod name to a vhost through a node's
+	// Uri, so a test of that path must set Uri to something GetPodNameFromNodeUri can read.
+	Nodes []humiographql.GetClusterClusterNodesClusterNode
+	// IsBeingEvicted is what the eviction reads report for every node.
+	IsBeingEvicted bool
+	// CanBeSafelyUnregistered decides the reasons the eviction reads return. True means no reason
+	// blocks removal.
+	CanBeSafelyUnregistered bool
+	// IsAlive is reported in the reasons. unregisterNode refuses to unregister a node that is
+	// alive, so set it false for a test that needs an unregister.
+	IsAlive bool
+
+	// SetIsBeingEvictedCalls records every mark and unmark, in order.
+	SetIsBeingEvictedCalls []EvictionCall
+	// UnregisteredVhosts records every UnregisterClusterNode call, in order. The node also leaves
+	// Nodes, because the caller reads the echoed node list to see that the unregister worked.
+	UnregisteredVhosts []int
+	// EvictionStatusReads counts GetEvictionStatus calls. It shows that a safety check reads
+	// LogScale once for each call and does not retry in a loop.
+	EvictionStatusReads int
+	// SetIsBeingEvictedError, when set, is returned by SetIsBeingEvicted. The call is still
+	// recorded, and the mark does not change.
+	SetIsBeingEvictedError error
+	// UnregisterError, when set, is returned by UnregisterClusterNode. Use it to test the order of
+	// the unregister and the finalizer release: only a failed unregister shows a wrong order.
+	UnregisterError error
+	// ClusterReads counts GetCluster calls.
+	ClusterReads int
+	// RefreshCalls counts RefreshClusterManagementStats calls. The two eviction reads agree in this
+	// double, so only this counter shows that the forced refresh runs.
+	RefreshCalls int
+}
+
 type MockClientConfig struct {
 	apiClient *ClientMock
+
+	// Eviction holds the state that tests set. See EvictionMock.
+	Eviction EvictionMock
 }
 
 func NewMockClient() *MockClientConfig {
@@ -161,23 +208,115 @@ func (h *MockClientConfig) Status(_ context.Context, _ *humioapi.Client) (*humio
 }
 
 func (h *MockClientConfig) GetCluster(_ context.Context, _ *humioapi.Client) (*humiographql.GetClusterResponse, error) {
-	return nil, nil
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.Eviction.ClusterReads++
+	return &humiographql.GetClusterResponse{
+		Cluster: humiographql.GetClusterCluster{Nodes: h.Eviction.Nodes},
+	}, nil
+}
+
+// SetIsBeingEvictedCallCount returns how many mark and unmark calls were recorded.
+//
+// A test with a running controller must use this and not read the slice: it takes the same lock as
+// the recording call.
+func (h *MockClientConfig) SetIsBeingEvictedCallCount() int {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	return len(h.Eviction.SetIsBeingEvictedCalls)
+}
+
+// evictionStatusNodes builds the eviction view of every node in Eviction.Nodes.
+//
+// Both eviction reads use it, so the two reads cannot disagree in a test.
+func (h *MockClientConfig) evictionStatusNodes() []humiographql.GetEvictionStatusClusterNodesClusterNode {
+	reasons := humiographql.GetEvictionStatusClusterNodesClusterNodeReasonsNodeCannotBeSafelyUnregistered{
+		IsAlive:                         h.Eviction.IsAlive,
+		HasUnderReplicatedData:          !h.Eviction.CanBeSafelyUnregistered,
+		HasDataThatExistsOnlyOnThisNode: !h.Eviction.CanBeSafelyUnregistered,
+		LeadsDigest:                     !h.Eviction.CanBeSafelyUnregistered,
+	}
+
+	nodes := make([]humiographql.GetEvictionStatusClusterNodesClusterNode, 0, len(h.Eviction.Nodes))
+	for _, node := range h.Eviction.Nodes {
+		isBeingEvicted := h.Eviction.IsBeingEvicted
+		nodes = append(nodes, humiographql.GetEvictionStatusClusterNodesClusterNode{
+			Id:                                    node.Id,
+			IsBeingEvicted:                        &isBeingEvicted,
+			ReasonsNodeCannotBeSafelyUnregistered: reasons,
+		})
+	}
+	return nodes
 }
 
 func (h *MockClientConfig) GetEvictionStatus(_ context.Context, _ *humioapi.Client) (*humiographql.GetEvictionStatusResponse, error) {
-	return nil, nil
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.Eviction.EvictionStatusReads++
+	return &humiographql.GetEvictionStatusResponse{
+		Cluster: humiographql.GetEvictionStatusCluster{Nodes: h.evictionStatusNodes()},
+	}, nil
 }
 
 func (h *MockClientConfig) SetIsBeingEvicted(_ context.Context, _ *humioapi.Client, vhost int, isBeingEvicted bool) error {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.Eviction.SetIsBeingEvictedCalls = append(h.Eviction.SetIsBeingEvictedCalls,
+		EvictionCall{Vhost: vhost, IsBeingEvicted: isBeingEvicted})
+	if h.Eviction.SetIsBeingEvictedError != nil {
+		return h.Eviction.SetIsBeingEvictedError
+	}
+	h.Eviction.IsBeingEvicted = isBeingEvicted
 	return nil
 }
 
-func (h *MockClientConfig) RefreshClusterManagementStats(_ context.Context, _ *humioapi.Client, vhost int) (*humiographql.RefreshClusterManagementStatsResponse, error) {
-	return nil, nil
+func (h *MockClientConfig) RefreshClusterManagementStats(_ context.Context, _ *humioapi.Client, _ int) (*humiographql.RefreshClusterManagementStatsResponse, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.Eviction.RefreshCalls++
+	return &humiographql.RefreshClusterManagementStatsResponse{
+		RefreshClusterManagementStats: humiographql.RefreshClusterManagementStatsRefreshClusterManagementStatsRefreshClusterManagementStatsMutation{
+			ReasonsNodeCannotBeSafelyUnregistered: humiographql.RefreshClusterManagementStatsRefreshClusterManagementStatsRefreshClusterManagementStatsMutationReasonsNodeCannotBeSafelyUnregistered{
+				IsAlive:                         h.Eviction.IsAlive,
+				HasUnderReplicatedData:          !h.Eviction.CanBeSafelyUnregistered,
+				HasDataThatExistsOnlyOnThisNode: !h.Eviction.CanBeSafelyUnregistered,
+				LeadsDigest:                     !h.Eviction.CanBeSafelyUnregistered,
+			},
+		},
+	}, nil
 }
 
-func (h *MockClientConfig) UnregisterClusterNode(ctx context.Context, client *humioapi.Client, i int, b bool) (*humiographql.UnregisterClusterNodeResponse, error) {
-	return &humiographql.UnregisterClusterNodeResponse{}, nil
+func (h *MockClientConfig) UnregisterClusterNode(_ context.Context, _ *humioapi.Client, vhost int, _ bool) (*humiographql.UnregisterClusterNodeResponse, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.Eviction.UnregisteredVhosts = append(h.Eviction.UnregisteredVhosts, vhost)
+	if h.Eviction.UnregisterError != nil {
+		return nil, h.Eviction.UnregisterError
+	}
+
+	// Drop the node and echo the list back. The caller looks for the vhost in this list.
+	remaining := make([]humiographql.GetClusterClusterNodesClusterNode, 0, len(h.Eviction.Nodes))
+	echoed := make([]humiographql.UnregisterClusterNodeClusterUnregisterNodeUnregisterNodeMutationClusterNodesClusterNode, 0, len(h.Eviction.Nodes))
+	for _, node := range h.Eviction.Nodes {
+		if node.Id == vhost {
+			continue
+		}
+		remaining = append(remaining, node)
+		echoed = append(echoed, humiographql.UnregisterClusterNodeClusterUnregisterNodeUnregisterNodeMutationClusterNodesClusterNode{Id: node.Id})
+	}
+	h.Eviction.Nodes = remaining
+
+	return &humiographql.UnregisterClusterNodeResponse{
+		ClusterUnregisterNode: humiographql.UnregisterClusterNodeClusterUnregisterNodeUnregisterNodeMutation{
+			Cluster: humiographql.UnregisterClusterNodeClusterUnregisterNodeUnregisterNodeMutationCluster{Nodes: echoed},
+		},
+	}, nil
 }
 
 func (h *MockClientConfig) TestAPIToken(_ context.Context, _ *humioapi.Config, _ reconcile.Request) error {
@@ -3560,7 +3699,7 @@ func (h *MockClientConfig) supportsSearchExecution(_ context.Context, _ *humioap
 	// Check if we have any query-capable node pools
 	hasQueryCapable := false
 	for _, nodePool := range hc.Spec.NodePools {
-		if nodePool.HumioNodeSpec.NodeCount != nil && *nodePool.HumioNodeSpec.NodeCount == 0 {
+		if nodePool.HumioNodeConfig.NodeCount != nil && *nodePool.HumioNodeConfig.NodeCount == 0 {
 			continue // Skip pools with no nodes
 		}
 

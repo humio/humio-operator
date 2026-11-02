@@ -214,7 +214,8 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 		_, _ = r.updateStatus(ctx, r.Status(), hc, opts.
 			withPods(podStatusList).
-			withNodeCount(len(podStatusList)))
+			withNodeCount(len(podStatusList)).
+			withHumioNodeCounts(r.humioNodeCountsByPool(ctx, hc, humioNodePools)))
 	}(ctx, hc)
 
 	// remove unused node pool status entries
@@ -376,7 +377,22 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	// remove pods from configured pools scaled to zero
+	//
+	// Do not use Filter(NodePoolFilterHasNode) here. It excludes a pool scaled to zero, so that pool
+	// would stay full. NodePoolFilterIsConfigured leaves out only the default pool that exists when
+	// the spec sets neither nodeCount nor autoscaling.
+	//
+	// WARNING: Nothing in this loop may write HumioCluster status. Do not call updateStatus on error,
+	// and do not gate the loop by nodePoolAllowsMaintenanceOperations. Both would tie scale-down to
+	// other pools or restart the empty-pool reconcile storm.
+	//
+	// Neither call reads the flag. Removal follows the CRs: with the flag off, existing CRs stay and
+	// still own the removal of their nodes (see poolIsCRManaged). Gating on the flag would stop a pool
+	// that holds CRs from ever scaling down.
 	for _, pool := range humioNodePools.Filter(NodePoolFilterIsConfigured) {
+		if result, err := r.ensureSurplusHumioNodesDeleted(ctx, hc, pool); result != emptyResult || err != nil {
+			return result, err
+		}
 		if result, err := r.ensureEmptyNodePoolHasNoPods(ctx, pool); result != emptyResult || err != nil {
 			return result, err
 		}
@@ -458,7 +474,11 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	// Orphan detection (runs after normal spec-driven downscaling)
-	orphanedPools := detectOrphanedPools(hc, humioPods)
+	clusterHumioNodes, err := kubernetes.ListHumioNodes(ctx, r, hc.Namespace, kubernetes.LabelsForHumio(hc.Name))
+	if err != nil {
+		return reconcile.Result{}, r.logErrorAndReturn(err, "failed to list HumioNodes")
+	}
+	orphanedPools := detectOrphanedPools(hc, humioPods, clusterHumioNodes...)
 
 	// Record newly detected orphans in status for durable tracking
 	statusChanged := mergeOrphanedPoolsIntoStatus(hc, orphanedPools)
@@ -474,11 +494,7 @@ func (r *HumioClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 				continue
 			}
 
-			// Best-effort eviction: kick off or advance eviction but never block reconciliation.
-			// The shadow CR guard clause prevents premature deletion regardless.
-			if _, err := r.processDownscaling(ctx, hc, descriptor, req); err != nil {
-				r.Log.Error(err, "orphan pool eviction attempt failed, will retry next reconcile", "pool", orphanedPoolName)
-			}
+			r.emptyOrphanedPool(ctx, hc, descriptor, req)
 		}
 	}
 
@@ -560,6 +576,10 @@ func (r *HumioClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&networkingv1.Ingress{}).
 		Owns(&humiov1alpha1.HumioDependencyCheck{}).
 		Owns(&humiov1alpha1.HumioNodePool{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// Do not add GenerationChangedPredicate here. The batch gate waits for a joining record to turn
+		// Active, and a status update from this watch is the only thing that wakes it. The predicate
+		// would also drop annotation updates, such as a HumioNode clearing its replacement request.
+		Owns(&humiov1alpha1.HumioNode{}).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(
 			r.findClustersReferencingConfigMap,
 		), builder.WithPredicates(configMapDataChangedPredicate())).
@@ -606,7 +626,7 @@ func (r *HumioClusterReconciler) ensureDependencyCheckResources(ctx context.Cont
 	}
 
 	// Resolve envVarSourceData so discovery sees env vars from Secrets/ConfigMaps
-	envVarSourceData, _, err := r.getEnvVarSource(ctx, hnp)
+	envVarSourceData, _, err := getEnvVarSource(ctx, r.Client, hnp)
 	if err != nil {
 		return fmt.Errorf("failed to get envVarSource for dependency check discovery: %w", err)
 	}
@@ -800,13 +820,21 @@ func (r *HumioClusterReconciler) cleanupUnusedNodePoolStatus(hc *humiov1alpha1.H
 	hc.Status.NodePoolStatus = append(hc.Status.NodePoolStatus[:idx], hc.Status.NodePoolStatus[idx+1:]...)
 }
 
+// hasNoUnusedNodePoolStatus reports whether every status entry belongs to a configured node pool,
+// and the index of the first entry that does not.
+//
+// WARNING: Test whether the pool is configured, not its node count. Stripping the entry of a pool
+// scaled to 0 makes NewHumioNodeManagerFromHumioCluster read revision 0 and an empty hash. The code
+// then adds the entry again at revision 1 in every reconcile, and the wrong revision deletes the
+// live pods.
+//
+// A configured pool keeps its entry whatever its node count. ensureEmptyNodePoolHasNoPods empties
+// such a pool, or processDownscaling when the downscaling feature is on. A missing entry reads as a new
+// pool, so the next pass writes status again and the reconcile repeats with no end.
 func (r *HumioClusterReconciler) hasNoUnusedNodePoolStatus(hc *humiov1alpha1.HumioCluster, hnps *HumioNodePoolList) (bool, int) {
 	for idx, poolStatus := range hc.Status.NodePoolStatus {
 		var validPool bool
 		for _, pool := range hnps.Items {
-			// Use NodePoolFilterIsConfigured (not GetNodeCount) to preserve status for pools
-			// explicitly set to nodeCount=0. Using GetNodeCount would strip their status entry
-			// every reconcile, triggering re-creation and blocking other pools.
 			if poolStatus.Name == pool.GetNodePoolName() && NodePoolFilterIsConfigured(pool) {
 				validPool = true
 			}
@@ -945,63 +973,34 @@ func (r *HumioClusterReconciler) logExtraKafkaConfigsDeprecationInfo(ctx context
 	return nil
 }
 
-// getEnvVarSource returns the environment variables from the configMaps and secrets referenced by envVarSource.
-// It also returns a secretKeyIndex mapping each env var key to the name of the secret it came from,
-// which is used to generate valueFrom.secretKeyRef entries instead of inlining secret values.
-func (r *HumioClusterReconciler) getEnvVarSource(ctx context.Context, hnp *HumioNodePool) (*map[string]string, map[string]string, error) {
-	var envVarConfigMapName string
-	var envVarSecretName string
-	fullEnvVarKeyValues := map[string]string{}
-	secretKeyIndex := map[string]string{} // envVarName -> secretName
-	for _, envVarSource := range hnp.GetEnvironmentVariablesSource() {
-		if envVarSource.ConfigMapRef != nil {
-			envVarConfigMapName = envVarSource.ConfigMapRef.Name
-			configMap, err := kubernetes.GetConfigMap(ctx, r, envVarConfigMapName, hnp.GetNamespace())
-			if err != nil {
-				if k8serrors.IsNotFound(err) {
-					return nil, nil, fmt.Errorf("environmentVariablesSource was set but no configMap exists by name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
-				}
-				return nil, nil, fmt.Errorf("unable to get configMap with name %s in namespace %s", envVarConfigMapName, hnp.GetNamespace())
-			}
-			for k, v := range configMap.Data {
-				fullEnvVarKeyValues[k] = v
-				delete(secretKeyIndex, k) // ConfigMap wins: remove stale Secret reference
-			}
-		}
-		if envVarSource.SecretRef != nil {
-			envVarSecretName = envVarSource.SecretRef.Name
-			secret, err := kubernetes.GetSecret(ctx, r, envVarSecretName, hnp.GetNamespace())
-			if err != nil {
-				if k8serrors.IsNotFound(err) {
-					return nil, nil, fmt.Errorf("environmentVariablesSource was set but no secret exists by name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
-				}
-				return nil, nil, fmt.Errorf("unable to get secret with name %s in namespace %s", envVarSecretName, hnp.GetNamespace())
-			}
-			for k, v := range secret.Data {
-				fullEnvVarKeyValues[k] = string(v)
-				secretKeyIndex[k] = envVarSecretName
-			}
-		}
-	}
-	if len(fullEnvVarKeyValues) == 0 {
-		return nil, nil, nil
-	}
-	return &fullEnvVarKeyValues, secretKeyIndex, nil
-}
-
 // setImageFromSource will check if imageSource is defined and if it is, it will update spec.Image with the image value
 func (r *HumioClusterReconciler) setImageFromSource(ctx context.Context, hnp *HumioNodePool) error {
-	if hnp.GetImageSource() != nil {
-		configMap, err := kubernetes.GetConfigMap(ctx, r, hnp.GetImageSource().ConfigMapRef.Name, hnp.GetNamespace())
-		if err != nil {
-			return r.logErrorAndReturn(err, "failed to set imageFromSource")
-		}
-		if imageValue, ok := configMap.Data[hnp.GetImageSource().ConfigMapRef.Key]; ok {
-			hnp.SetImage(imageValue)
-		} else {
-			return r.logErrorAndReturn(err, fmt.Sprintf("imageSource was set but key %s was not found for configmap %s in namespace %s", hnp.GetImageSource().ConfigMapRef.Key, hnp.GetImageSource().ConfigMapRef.Name, hnp.GetNamespace()))
-		}
+	if err := applyImageSource(ctx, r, hnp); err != nil {
+		r.Log.Error(err, "failed to set imageFromSource")
+		return err
 	}
+	return nil
+}
+
+// applyImageSource sets the pool's image from its imageSource ConfigMap, when the pool has one. It
+// changes only the in-memory pool. Every reconciler that builds a pod from a pool must call it first.
+// A pod built without it gets the wrong image, HumioCluster sees a pod that does not match, and the
+// pod is replaced again and again.
+func applyImageSource(ctx context.Context, c client.Client, hnp *HumioNodePool) error {
+	source := hnp.GetImageSource()
+	if source == nil {
+		return nil
+	}
+	configMap, err := kubernetes.GetConfigMap(ctx, c, source.ConfigMapRef.Name, hnp.GetNamespace())
+	if err != nil {
+		return fmt.Errorf("failed to set imageFromSource: %w", err)
+	}
+	imageValue, ok := configMap.Data[source.ConfigMapRef.Key]
+	if !ok {
+		return fmt.Errorf("imageSource was set but key %s was not found for configmap %s in namespace %s",
+			source.ConfigMapRef.Key, source.ConfigMapRef.Name, hnp.GetNamespace())
+	}
+	hnp.SetImage(imageValue)
 	return nil
 }
 
@@ -1774,7 +1773,7 @@ func (r *HumioClusterReconciler) isPvcOrphaned(ctx context.Context, hnp *HumioNo
 }
 
 func (r *HumioClusterReconciler) isPodAttachedToOrphanedPvc(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool, pod corev1.Pod) (bool, error) {
-	pvcList, err := r.pvcList(ctx, hnp)
+	pvcList, err := pvcListForNodePool(ctx, r.Client, r.Log, hnp)
 	if err != nil {
 		return false, r.logErrorAndReturn(err, "failed to list pvcs")
 	}
@@ -2584,24 +2583,6 @@ func (r *HumioClusterReconciler) tlsCertSecretInUse(ctx context.Context, secretN
 	return true, err
 }
 
-func (r *HumioClusterReconciler) getInitServiceAccountSecretName(ctx context.Context, hnp *HumioNodePool) (string, error) {
-	foundInitServiceAccountSecretsList, err := kubernetes.ListSecrets(ctx, r, hnp.GetNamespace(), hnp.GetLabelsForSecret(hnp.GetInitServiceAccountSecretName()))
-	if err != nil {
-		return "", err
-	}
-	if len(foundInitServiceAccountSecretsList) == 0 {
-		return "", nil
-	}
-	if len(foundInitServiceAccountSecretsList) > 1 {
-		var secretNames []string
-		for _, secret := range foundInitServiceAccountSecretsList {
-			secretNames = append(secretNames, secret.Name)
-		}
-		return "", fmt.Errorf("found more than one init service account secret: %s", strings.Join(secretNames, ", "))
-	}
-	return foundInitServiceAccountSecretsList[0].Name, nil
-}
-
 func (r *HumioClusterReconciler) ensureHumioServiceAccountAnnotations(ctx context.Context, hnp *HumioNodePool) (bool, error) {
 	// Don't change the service account annotations if the service account is not managed by the operator
 	if hnp.HumioServiceAccountIsSetByUser() {
@@ -2651,7 +2632,7 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 
 	// Skip pools explicitly scaled to zero — there are no desired pods to compare against,
 	// and constructPodAttachments can fail on missing secrets, blocking sibling pools.
-	if hnp.humioNodeSpec.NodeCount != nil && *hnp.humioNodeSpec.NodeCount == 0 {
+	if hnp.humioNodeConfig.NodeCount != nil && *hnp.humioNodeConfig.NodeCount == 0 {
 		return reconcile.Result{}, nil
 	}
 
@@ -2676,6 +2657,9 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 	podList := listOfAllCurrentPodsForNodePool
 	if podsStatus.haveUnschedulablePodsOrPodsWithBadStatusConditions() {
 		podList = podsStatus.podAreUnschedulableOrHaveBadStatusConditions
+		// Cutting the list down to the bad pods stops the pool. Report it when one of them belongs to
+		// a HumioNode. Otherwise the pool reports only that it waits on pods.
+		r.warnIfReplacementWillNotStart(hc, hnp, podsStatus.podAreUnschedulableOrHaveBadStatusConditions)
 	}
 
 	// based on all pods we have, fetch compare list of all current pods with desired pods, or the pods we have prioritized to delete
@@ -2774,12 +2758,14 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 	// delete evicted pods and pods attached using PVC's attached to worker nodes that no longer exists
 	if podsStatus.foundEvictedPodsOrPodsWithOrpahanedPVCs() {
 		r.Log.Info(fmt.Sprintf("found %d humio pods requiring deletion", len(podsStatus.podsEvictedOrUsesPVCAttachedToHostThatNoLongerExists)))
-		r.Log.Info(fmt.Sprintf("deleting pod %s", podsStatus.podsEvictedOrUsesPVCAttachedToHostThatNoLongerExists[0].Name))
-		if err = r.Delete(ctx, &podsStatus.podsEvictedOrUsesPVCAttachedToHostThatNoLongerExists[0]); err != nil {
-			return r.updateStatus(ctx, r.Status(), hc, statusOptions().
-				withMessage(r.logErrorAndReturn(err, fmt.Sprintf("could not delete pod %s", podsStatus.podsEvictedOrUsesPVCAttachedToHostThatNoLongerExists[0].Name)).Error()))
+
+		result, stop, err := r.deleteEvictedPods(ctx, hnp, podsStatus.podsEvictedOrUsesPVCAttachedToHostThatNoLongerExists)
+		if err != nil {
+			return r.updateStatus(ctx, r.Status(), hc, statusOptions().withMessage(err.Error()))
 		}
-		return reconcile.Result{RequeueAfter: time.Second + 1}, nil
+		if stop {
+			return result, nil
+		}
 	}
 
 	podsForDeletion := desiredLifecycleState.podsToBeReplaced
@@ -2858,21 +2844,8 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 			}
 		}
 
-		for i := 0; i < podsStatus.scaledMaxUnavailableMinusNotReadyDueToMinReadySeconds() && i < len(podsForDeletion); i++ {
-			pod := podsForDeletion[i]
-			zone := ""
-			if *hnp.GetUpdateStrategy().EnableZoneAwareness && !helpers.UseEnvtest() {
-				zone, _ = kubernetes.GetZoneForNodeName(ctx, r.Client, pod.Spec.NodeName)
-			}
-			r.Log.Info(fmt.Sprintf("deleting pod[%d] %s", i, pod.Name),
-				"zone", zone,
-				"podsStatus.scaledMaxUnavailableMinusNotReadyDueToMinReadySeconds()", podsStatus.scaledMaxUnavailableMinusNotReadyDueToMinReadySeconds(),
-				"len(podsForDeletion)", len(podsForDeletion),
-			)
-			if err = r.Delete(ctx, &pod); err != nil {
-				return r.updateStatus(ctx, r.Status(), hc, statusOptions().
-					withMessage(r.logErrorAndReturn(err, fmt.Sprintf("could not delete pod %s", pod.Name)).Error()))
-			}
+		if err := r.replaceMismatchedPods(ctx, hc, hnp, podsForDeletion, podsStatus.scaledMaxUnavailableMinusNotReadyDueToMinReadySeconds()); err != nil {
+			return r.updateStatus(ctx, r.Status(), hc, statusOptions().withMessage(err.Error()))
 		}
 	} else {
 		// OnDelete update strategy is enabled, so user must manually delete the pods
@@ -2891,6 +2864,79 @@ func (r *HumioClusterReconciler) ensureMismatchedPodsAreDeleted(ctx context.Cont
 	// return empty result, which allows reconciliation to continue and create the new pods
 	r.Log.Info("nothing to do")
 	return reconcile.Result{}, nil
+}
+
+// deleteEvictedPods deletes the first evicted pod that no HumioNode owns, or the first pod whose disk is
+// on a machine that no longer exists. It reports whether the pass must end, and with what result.
+//
+// The pass also ends, with an empty result, when such a pod belongs to a HumioNode. That pod switches
+// off the zone filter and the wait for ready pods, so going on could ask nodes in several zones to
+// replace their pods. The empty result lets the other pools go on. The stop lasts until the HumioNode
+// has deleted the pod. A Pending pod whose claim does not exist stops this pool's replacements until
+// somebody deletes the pod.
+func (r *HumioClusterReconciler) deleteEvictedPods(ctx context.Context, hnp *HumioNodePool, pods []corev1.Pod) (reconcile.Result, bool, error) {
+	leftToHumioNode := false
+	// Skip a pod a HumioNode owns. Its HumioNode repairs it (see podCannotServeAgain in
+	// humionode_controller.go), and two deleters would act on one pod. Skip it, do not stop: an older
+	// pod further down the list would wait behind it.
+	for idx := range pods {
+		pod := pods[idx]
+		if podIsOwnedByHumioNode(&pod) {
+			r.Log.Info("leaving an evicted pod, or one whose disk is gone, to the HumioNode that "+
+				"owns it. This function does not delete a pod a HumioNode manages",
+				"pod", pod.Name, "nodePool", hnp.GetNodePoolName())
+			leftToHumioNode = true
+			continue
+		}
+		r.Log.Info(fmt.Sprintf("deleting pod %s", pod.Name))
+		if err := r.Delete(ctx, &pod); err != nil {
+			return reconcile.Result{}, true, r.logErrorAndReturn(err, fmt.Sprintf("could not delete pod %s", pod.Name))
+		}
+		return reconcile.Result{RequeueAfter: time.Second + 1}, true, nil
+	}
+	return reconcile.Result{}, leftToHumioNode, nil
+}
+
+// replaceMismatchedPods takes the first budget pods of podsForDeletion out of service. It deletes a pod
+// that no HumioNode owns, and asks the owning HumioNode to replace any other pod.
+func (r *HumioClusterReconciler) replaceMismatchedPods(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool,
+	podsForDeletion []corev1.Pod, budget int) error {
+	// askedThisPass holds the records this pass has asked to replace their pods. grantPodReplacement
+	// reads the cache, which does not show a request written a moment ago, so it counts this set as
+	// well. Without it, one pass asks more nodes than the budget allows.
+	askedThisPass := map[string]bool{}
+
+	for i := 0; i < budget && i < len(podsForDeletion); i++ {
+		pod := podsForDeletion[i]
+
+		// The HumioNode that owns a pod replaces it. Do not delete it here: LogScale gets no notice,
+		// and the new pod may mount the disk of another node.
+		//
+		// Do not filter these pods out of the list earlier. The version comparison would not see them,
+		// the wanted revision would never advance, and the managed nodes would stay on the old version.
+		if podIsOwnedByHumioNode(&pod) {
+			// A refusal does not stop the loop, but it uses one slot of the budget. With a small budget,
+			// a legacy pod further down the list waits for the next pass.
+			if _, err := r.grantPodReplacement(ctx, hc, hnp, &pod, budget, askedThisPass); err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("could not request a replacement for pod %s", pod.Name))
+			}
+			continue
+		}
+
+		zone := ""
+		if *hnp.GetUpdateStrategy().EnableZoneAwareness && !helpers.UseEnvtest() {
+			zone, _ = kubernetes.GetZoneForNodeName(ctx, r.Client, pod.Spec.NodeName)
+		}
+		r.Log.Info(fmt.Sprintf("deleting pod[%d] %s", i, pod.Name),
+			"zone", zone,
+			"budget", budget,
+			"len(podsForDeletion)", len(podsForDeletion),
+		)
+		if err := r.Delete(ctx, &pod); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not delete pod %s", pod.Name))
+		}
+	}
+	return nil
 }
 
 func (r *HumioClusterReconciler) ingressesMatch(ingress *networkingv1.Ingress, desiredIngress *networkingv1.Ingress) bool {
@@ -2924,6 +2970,15 @@ func (r *HumioClusterReconciler) ingressesMatch(ingress *networkingv1.Ingress, d
 }
 
 func (r *HumioClusterReconciler) ensurePodsExist(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool) (reconcile.Result, error) {
+	// With the flag on, HumioCluster creates HumioNode CRs and the HumioNode reconciler creates the
+	// pods.
+	//
+	// WARNING: The flag is per cluster, so it changes every pool at once. The code below this branch
+	// is the legacy path. For a pool that holds no HumioNode it must not change.
+	if hc.Spec.OperatorFeatureFlags.EnableHumioNodeCRs {
+		return r.ensureHumioNodesExist(ctx, hc, hnp)
+	}
+
 	// Ensure we have pods for the defined NodeCount.
 	// Exclude pods that are currently being evicted --> Ensures K8s keeps track of the pods waiting for eviction and doesn't remove pods continuously
 	pods, err := kubernetes.ListPods(ctx, r, hnp.GetNamespace(), hnp.GetNodePoolLabels())
@@ -2931,17 +2986,48 @@ func (r *HumioClusterReconciler) ensurePodsExist(ctx context.Context, hc *humiov
 		return reconcile.Result{}, r.logErrorAndReturn(err, "failed to list pods")
 	}
 
-	// if there are fewer pods than specified, create pods
-	if len(pods) < hnp.GetNodeCount() {
-		var expectedPodsList []corev1.Pod
-		pvcClaimNamesInUse := make(map[string]struct{})
+	// Count a pool that still holds HumioNodes the way the HumioNode path counts it. With the flag off,
+	// the records stay and still manage their pods. A record has no pod for a moment while it replaces
+	// one, so a pod-only count is one short. This path would then build a pod that can take the claim
+	// the record remembers, and the record would wait for ever.
+	//
+	// Take the total from the pod list above, not from countPoolNodes. The claims below are chosen
+	// from that list, so the count and the claims must see the same pods.
+	nodeTotal := len(pods)
+	pvcClaimNamesInUse := make(map[string]struct{})
+	_, liveNodes, humioNodes, err := r.countPoolNodes(ctx, hc, hnp)
+	if err != nil {
+		return reconcile.Result{}, r.logErrorAndReturn(err, "failed to count nodes in pool")
+	}
+	if len(humioNodes) > 0 {
+		nodeTotal = countLegacyPods(pods) + len(liveNodes)
+		pvcClaimNamesInUse = claimsRememberedBy(humioNodes, hnp.GetNodePoolName(), "")
+	}
 
-		for i := 1; i+len(pods) <= hnp.GetNodeCount(); i++ {
-			attachments, err := r.newPodAttachments(ctx, hnp, pods, pvcClaimNamesInUse)
+	// if there are fewer pods than specified, create pods
+	if nodeTotal < hnp.GetNodeCount() {
+		// Build nothing while a HumioNode of the pool has no pod. If both paths pick a free claim,
+		// they can pick the same one, and two pods on one claim destroy its data. Return no Requeue:
+		// it would stop the steps of every other pool. The HumioNode watch wakes this reconcile.
+		if name := humioNodeWithNoPod(liveHumioNodes(humioNodes), pods); name != "" {
+			r.Log.Info("not creating pods in this pool while a HumioNode builds its own pod, so that two "+
+				"pods cannot take the same disk claim", "nodePool", hnp.GetNodePoolName(), "humioNode", name)
+			return reconcile.Result{}, nil
+		}
+		var expectedPodsList []corev1.Pod
+
+		for i := 1; i+nodeTotal <= hnp.GetNodeCount(); i++ {
+			attachments, err := newPodAttachments(ctx, r.Client, r.Log, hnp, pods, pvcClaimNamesInUse)
 			if err != nil {
 				return reconcile.Result{RequeueAfter: time.Second * 5}, r.logErrorAndReturn(err, "failed to get pod attachments")
 			}
-			pod, err := r.createPod(ctx, hc, hnp, attachments, expectedPodsList)
+			pod, err := createPod(ctx, r.Client, r.Log, r.Scheme(), podCreateRequest{
+				owner:            hc,
+				cluster:          hc,
+				pool:             hnp,
+				attachments:      attachments,
+				newlyCreatedPods: expectedPodsList,
+			})
 			if err != nil {
 				return reconcile.Result{RequeueAfter: time.Second * 5}, r.logErrorAndReturn(err, "unable to create pod")
 			}
@@ -2960,6 +3046,22 @@ func (r *HumioClusterReconciler) ensurePodsExist(ctx context.Context, hc *humiov
 	}
 
 	return reconcile.Result{}, nil
+}
+
+// humioNodeWithNoPod returns the name of the first record in humioNodes that owns none of pods, or "".
+func humioNodeWithNoPod(humioNodes []humiov1alpha1.HumioNode, pods []corev1.Pod) string {
+	owned := make(map[string]struct{}, len(pods))
+	for idx := range pods {
+		if name := pods[idx].Labels[kubernetes.HumioNodeLabelName]; name != "" {
+			owned[name] = struct{}{}
+		}
+	}
+	for idx := range humioNodes {
+		if _, ok := owned[humioNodes[idx].Name]; !ok {
+			return humioNodes[idx].Name
+		}
+	}
+	return ""
 }
 
 // ensurePodsPatchedWithManagedFields patches the pod. this will not affect any change, but will populate the pod's
@@ -3036,6 +3138,24 @@ func (r *HumioClusterReconciler) processDownscaling(ctx context.Context, hc *hum
 		}
 	}
 
+	// Only one remover may act on a pool. When the pool holds HumioNode CRs, the CR path removes
+	// nodes and this function must not choose one. See poolIsCRManaged.
+	//
+	// Keep this guard below the two steps that must still run: handleUnmarkedEvictions, and the loop
+	// over hc.Status.EvictedNodeIds. Nothing else empties that cluster-wide list.
+	crManaged, err := r.poolIsCRManaged(ctx, hc, hnp)
+	if err != nil {
+		return reconcile.Result{}, r.logErrorAndReturn(err, "failed to determine whether HumioNode CRs manage this pool")
+	}
+	if crManaged {
+		// Clear marks the legacy path set before the guard first ran. Nothing else finishes or reverses
+		// them, and a marked pod makes the pool look smaller, so the create loop builds an extra pod.
+		if err := r.unmarkPodsForEviction(ctx, humioHttpClient, podsMarkedForEviction); err != nil {
+			return reconcile.Result{}, err
+		}
+		return reconcile.Result{}, nil
+	}
+
 	if len(podsNotMarkedForEviction) > hnp.GetNodeCount() && len(podsMarkedForEviction) == 0 { // mark a single pod, to slowly reduce the node count.
 		r.Log.Info("Desired pod count lower than the actual pod count. Marking for eviction.")
 		err := r.markPodForEviction(ctx, hc, req, podsNotMarkedForEviction, hnp.GetNodePoolName())
@@ -3090,6 +3210,45 @@ func (r *HumioClusterReconciler) processDownscaling(ctx context.Context, hc *hum
 	return reconcile.Result{}, nil
 }
 
+// unmarkPodsForEviction reverses an eviction mark that the legacy path set. It tells LogScale
+// first, and then clears the label on the pod.
+//
+// It handles a pod that the legacy path marked before HumioNode CRs took over the pool. Without it,
+// the legacy path would delete a pod that the CR path did not choose, or the pod would keep its
+// traffic while LogScale moves its data away.
+//
+// The label goes back to "false", the value createPod writes. The vhost annotation stays.
+func (r *HumioClusterReconciler) unmarkPodsForEviction(ctx context.Context, humioHttpClient *humioapi.Client, pods []corev1.Pod) error {
+	for idx := range pods {
+		pod := pods[idx]
+		// Never clear a mark on a pod a HumioNode owns. That mark belongs to the Drain strategy.
+		// Clearing it sends SetIsBeingEvicted(vhost, false), and LogScale stops moving the node's data
+		// while the drain still waits for it.
+		if podIsOwnedByHumioNode(&pod) {
+			continue
+		}
+		vhostStr := pod.Annotations[kubernetes.LogScaleClusterVhost]
+		vhost, err := strconv.Atoi(vhostStr)
+		if err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not parse vhost from annotation %s", vhostStr))
+		}
+
+		r.Log.Info(fmt.Sprintf("WARNING: clearing the data eviction mark on pod %s (vhost %d), because HumioNode CRs now remove the nodes of node pool %s",
+			pod.Name, vhost, pod.Labels[kubernetes.NodePoolLabelName]))
+
+		if err := r.HumioClient.SetIsBeingEvicted(ctx, humioHttpClient, vhost, false); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("failed to reverse data eviction for vhost %d", vhost))
+		}
+
+		pod.Labels[kubernetes.PodMarkedForDataEviction] = kubernetes.PodMarkedForDataEvictionOff
+		if err := r.Update(ctx, &pod); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("failed to clear the eviction mark on pod %s", pod.Name))
+		}
+	}
+
+	return nil
+}
+
 func (r *HumioClusterReconciler) getPodsNotMarkedForEviction(ctx context.Context, hnp *HumioNodePool) ([]corev1.Pod, error) {
 	pods, err := kubernetes.ListPods(ctx, r, hnp.GetNamespace(), hnp.GetNodePoolLabels())
 	if err != nil {
@@ -3117,6 +3276,13 @@ func (r *HumioClusterReconciler) handleUnmarkedEvictions(ctx context.Context, hu
 	}
 
 	for _, pod := range podsInNodePool {
+		// Do not mark a pod a HumioNode owns. The Drain strategy makes LogScale report that node as
+		// evicted, and this loop would take that for a missing label and write it. Then
+		// unmarkPodsForEviction would clear the label and cancel the drain's own request. The drain
+		// would never finish. Keep the filter here so every caller gets it.
+		if podIsOwnedByHumioNode(&pod) {
+			continue
+		}
 		if pod.Spec.NodeName == "" {
 			r.Log.Info(fmt.Sprintf("NodeName is empty for pod %s.", pod.Name))
 			continue
@@ -3203,39 +3369,73 @@ func (r *HumioClusterReconciler) isEvictedNodeAlive(nodesStatus []humiographql.G
 	return true
 }
 
-func (r *HumioClusterReconciler) checkEvictionStatusForPodUsingClusterRefresh(ctx context.Context, humioHttpClient *humioapi.Client, vhost int) (bool, error) {
-	clusterManagementStatsResponse, err := r.HumioClient.RefreshClusterManagementStats(ctx, humioHttpClient, vhost)
+// errRefreshFailed marks a failed RefreshClusterManagementStats call in nodeCanBeSafelyUnregistered.
+var errRefreshFailed = errors.New("the forced refresh of the cluster statistics failed")
+
+// nodeCanBeSafelyUnregistered reports whether LogScale has finished moving vhost's data away.
+//
+// The legacy downscaling loop and the HumioNode drain strategy both call it, so they agree on when
+// a node is safe.
+//
+// It reads GetEvictionStatus first, which is cheap but uses figures LogScale caches. It can report
+// a node safe while that node still holds the only copy of a segment. So it asks
+// RefreshClusterManagementStats, which forces a recompute, and trusts only that answer.
+//
+// A node missing from the list is not safe. LogScale cannot see it, so there is no evidence.
+//
+// It asks once and returns. The caller polls by requeueing. A loop here would block the single
+// worker of the HumioNode reconciler, and so every other removal.
+func nodeCanBeSafelyUnregistered(ctx context.Context, humioClient humio.Client,
+	humioHttpClient *humioapi.Client, vhost int) (bool, error) {
+	status, err := humioClient.GetEvictionStatus(ctx, humioHttpClient)
 	if err != nil {
-		return false, r.logErrorAndReturn(err, "could not get cluster nodes status.")
+		return false, fmt.Errorf("reading the eviction status of vhost %d: %w", vhost, err)
 	}
-	clusterManagementStats := clusterManagementStatsResponse.GetRefreshClusterManagementStats()
-	reasonsNodeCannotBeSafelyUnregistered := clusterManagementStats.GetReasonsNodeCannotBeSafelyUnregistered()
-	if !reasonsNodeCannotBeSafelyUnregistered.GetLeadsDigest() &&
-		!reasonsNodeCannotBeSafelyUnregistered.GetHasUnderReplicatedData() &&
-		!reasonsNodeCannotBeSafelyUnregistered.GetHasDataThatExistsOnlyOnThisNode() {
-		return true, nil
+
+	cluster := status.GetCluster()
+	found := false
+	for _, node := range cluster.GetNodes() {
+		if node.GetId() != vhost {
+			continue
+		}
+		found = true
+		reasons := node.GetReasonsNodeCannotBeSafelyUnregistered()
+		if reasons.GetHasDataThatExistsOnlyOnThisNode() ||
+			reasons.GetHasUnderReplicatedData() ||
+			reasons.GetLeadsDigest() {
+			return false, nil
+		}
 	}
-	return false, nil
+	if !found {
+		return false, nil
+	}
+
+	// The cheap read says yes. Make LogScale recompute before believing it.
+	refreshed, err := humioClient.RefreshClusterManagementStats(ctx, humioHttpClient, vhost)
+	if err != nil {
+		return false, fmt.Errorf("refreshing the cluster statistics for vhost %d: %w: %w", vhost, errRefreshFailed, err)
+	}
+	stats := refreshed.GetRefreshClusterManagementStats()
+	reasons := stats.GetReasonsNodeCannotBeSafelyUnregistered()
+	return !reasons.GetLeadsDigest() &&
+		!reasons.GetHasUnderReplicatedData() &&
+		!reasons.GetHasDataThatExistsOnlyOnThisNode(), nil
 }
 
 func (r *HumioClusterReconciler) checkEvictionStatusForPod(ctx context.Context, humioHttpClient *humioapi.Client, vhost int) (bool, error) {
+	// This caller polls. nodeCanBeSafelyUnregistered asks once. A failed forced refresh counts as
+	// "not safe yet", and the loop asks again. Return it as an error and one failed call ends the
+	// reconcile pass, which stops the downscale of a cluster with the HumioNode flag off.
 	for i := 0; i < waitForPodTimeoutSeconds; i++ {
-		nodesStatus, err := r.getClusterNodesStatus(ctx, humioHttpClient)
+		safe, err := nodeCanBeSafelyUnregistered(ctx, r.HumioClient, humioHttpClient, vhost)
+		if errors.Is(err, errRefreshFailed) {
+			continue
+		}
 		if err != nil {
 			return false, r.logErrorAndReturn(err, "could not get cluster nodes status.")
 		}
-		for _, node := range nodesStatus {
-			if node.GetId() == vhost {
-				reasonsNodeCannotBeSafelyUnregistered := node.GetReasonsNodeCannotBeSafelyUnregistered()
-				if !reasonsNodeCannotBeSafelyUnregistered.GetHasDataThatExistsOnlyOnThisNode() &&
-					!reasonsNodeCannotBeSafelyUnregistered.GetHasUnderReplicatedData() &&
-					!reasonsNodeCannotBeSafelyUnregistered.GetLeadsDigest() {
-					// if cheap check is ok, run a cache refresh check
-					if ok, _ := r.checkEvictionStatusForPodUsingClusterRefresh(ctx, humioHttpClient, vhost); ok {
-						return true, nil
-					}
-				}
-			}
+		if safe {
+			return true, nil
 		}
 	}
 
@@ -3408,7 +3608,7 @@ func (r *HumioClusterReconciler) ensurePersistentVolumeClaimsExist(ctx context.C
 	if err != nil {
 		return r.logErrorAndReturn(err, "failed to list pvcs")
 	}
-	filteredPersistentVolumeClaims, err := r.FilterSchedulablePVCs(ctx, foundPersistentVolumeClaims)
+	filteredPersistentVolumeClaims, err := filterSchedulablePVCs(ctx, r.Client, r.Log, foundPersistentVolumeClaims)
 	if err != nil {
 		return r.logErrorAndReturn(err, "failed to filter pvcs")
 	}
@@ -3466,21 +3666,6 @@ func (r *HumioClusterReconciler) ensureValidStorageConfiguration(hnp *HumioNodeP
 	}
 
 	return nil
-}
-
-func (r *HumioClusterReconciler) pvcList(ctx context.Context, hnp *HumioNodePool) ([]corev1.PersistentVolumeClaim, error) {
-	var pvcList []corev1.PersistentVolumeClaim
-	if hnp.PVCsEnabled() {
-		foundPvcList, err := kubernetes.ListPersistentVolumeClaims(ctx, r, hnp.GetNamespace(), hnp.GetNodePoolLabels())
-		if err != nil {
-			return pvcList, err
-		}
-		pvcList, err = r.FilterSchedulablePVCs(ctx, foundPvcList)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return pvcList, nil
 }
 
 func (r *HumioClusterReconciler) getDesiredLicenseString(ctx context.Context, hc *humiov1alpha1.HumioCluster) (string, error) {
@@ -3654,7 +3839,7 @@ func (r *HumioClusterReconciler) constructPodAttachments(ctx context.Context, hc
 		attachments.dataVolumeSource = hnp.GetDataVolumePersistentVolumeClaimSpecTemplate("")
 	}
 
-	envVarSourceData, secretKeyIndex, err := r.getEnvVarSource(ctx, hnp)
+	envVarSourceData, secretKeyIndex, err := getEnvVarSource(ctx, r.Client, hnp)
 	if err != nil {
 		result, _ := r.updateStatus(ctx, r.Status(), hc, statusOptions().
 			withMessage(r.logErrorAndReturn(err, "got error when getting pod envVarSource").Error()).
@@ -3673,7 +3858,7 @@ func (r *HumioClusterReconciler) constructPodAttachments(ctx context.Context, hc
 	if len(humioBootstrapTokens) > 0 {
 		if humioBootstrapTokens[0].Status.State == humiov1alpha1.HumioBootstrapTokenStateReady {
 			attachments.bootstrapTokenSecretReference.secretReference = humioBootstrapTokens[0].Status.HashedTokenSecretKeyRef.SecretKeyRef
-			bootstrapTokenHash, err := r.getDesiredBootstrapTokenHash(ctx, hc)
+			bootstrapTokenHash, err := getDesiredBootstrapTokenHash(ctx, r.Client, r.Log, hc)
 			if err != nil {
 				return nil, reconcile.Result{}, r.logErrorAndReturn(err, "unable to find bootstrap token secret")
 			}
@@ -4639,16 +4824,8 @@ func (r *HumioClusterReconciler) ensureExpiredPodsAreDeleted(ctx context.Context
 		}
 	}
 
-	for i := 0; i < deletionBudget && i < len(expiredPods); i++ {
-		pod := expiredPods[i]
-		podAge := now.Sub(pod.CreationTimestamp.Time)
-		r.Log.Info(fmt.Sprintf("deleting expired pod %s (age=%s, expireAfter=%s)", pod.Name, podAge.Truncate(time.Second), maxAge))
-		if err = r.Delete(ctx, &pod); err != nil {
-			return r.updateStatus(ctx, r.Status(), hc, statusOptions().
-				withMessage(r.logErrorAndReturn(err, fmt.Sprintf("could not delete expired pod %s", pod.Name)).Error()))
-		}
-		ExpireAfterDeletionsTotal.WithLabelValues(ns, poolName).Inc()
-		r.lastEviction.Store(throttleKey, time.Now())
+	if err := r.removeExpiredPods(ctx, hc, hnp, expiredPods, deletionBudget, maxAge, now, throttleKey); err != nil {
+		return r.updateStatus(ctx, r.Status(), hc, statusOptions().withMessage(err.Error()))
 	}
 
 	// Requeue at MinReadySeconds; shorter races the controller-runtime cache
@@ -4662,4 +4839,48 @@ func (r *HumioClusterReconciler) ensureExpiredPodsAreDeleted(ctx context.Context
 		requeueAfter = expireAfterRequeueFloor
 	}
 	return reconcile.Result{RequeueAfter: requeueAfter}, nil
+}
+
+// removeExpiredPods takes the first deletionBudget pods of expiredPods out of service. It deletes a
+// pod that no HumioNode owns, and asks the owning HumioNode to replace any other pod.
+func (r *HumioClusterReconciler) removeExpiredPods(ctx context.Context, hc *humiov1alpha1.HumioCluster, hnp *HumioNodePool,
+	expiredPods []corev1.Pod, deletionBudget int, maxAge time.Duration, now time.Time, throttleKey string) error {
+	ns := hnp.GetNamespace()
+	poolName := hnp.GetNodePoolName()
+
+	// askedThisPass holds the records this pass has asked to replace their pods. The cache does not
+	// show a request written a moment ago. Without this set, one pass asks more nodes than
+	// deletionBudget allows.
+	askedThisPass := map[string]bool{}
+
+	for i := 0; i < deletionBudget && i < len(expiredPods); i++ {
+		pod := expiredPods[i]
+		podAge := now.Sub(pod.CreationTimestamp.Time)
+
+		// The HumioNode that owns a pod replaces it. Do not delete it here: LogScale gets no notice,
+		// and the new pod may mount the disk of another node. Only the action differs from the
+		// delete path, so the skip gates, the throttle, the sort and the budget still apply.
+		if podIsOwnedByHumioNode(&pod) {
+			granted, err := r.grantPodReplacement(ctx, hc, hnp, &pod, deletionBudget, askedThisPass)
+			if err != nil {
+				return r.logErrorAndReturn(err, fmt.Sprintf("could not request a replacement for expired pod %s", pod.Name))
+			}
+			if granted {
+				r.Log.Info(fmt.Sprintf("asked a HumioNode to replace expired pod %s (age=%s, expireAfter=%s)", pod.Name, podAge.Truncate(time.Second), maxAge))
+				// Count it and start the throttle: a replacement takes the node out of service like a
+				// deletion does.
+				ExpireAfterDeletionsTotal.WithLabelValues(ns, poolName).Inc()
+				r.lastEviction.Store(throttleKey, time.Now())
+			}
+			continue
+		}
+
+		r.Log.Info(fmt.Sprintf("deleting expired pod %s (age=%s, expireAfter=%s)", pod.Name, podAge.Truncate(time.Second), maxAge))
+		if err := r.Delete(ctx, &pod); err != nil {
+			return r.logErrorAndReturn(err, fmt.Sprintf("could not delete expired pod %s", pod.Name))
+		}
+		ExpireAfterDeletionsTotal.WithLabelValues(ns, poolName).Inc()
+		r.lastEviction.Store(throttleKey, time.Now())
+	}
+	return nil
 }

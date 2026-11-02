@@ -52,7 +52,6 @@ var (
 		},
 		// Add more GVKs here as needed
 	}
-	webhooks             []admissionregistrationv1.ValidatingWebhook
 	webhookComponentName string = "webhook"
 )
 
@@ -102,6 +101,10 @@ func (s *ServiceBasedValidatingWebhookProvider) CreateValidatingWebhookConfigura
 	sideEffects := admissionregistrationv1.SideEffectClassNone
 	matchPolicy := admissionregistrationv1.Exact
 	admissionReviewVersions := []string{"v1"}
+	// WARNING: Keep this slice local to the function. If it is package-level and shared with
+	// URLBasedValidatingWebhookProvider, each call returns duplicate webhook names, and the API server
+	// rejects them. TestCreateValidatingWebhookConfiguration_noDuplicatesOnRepeatedCall checks this.
+	webhooks := make([]admissionregistrationv1.ValidatingWebhook, 0, len(gvks))
 
 	// Create a webhook for each GVK
 	for _, gvk := range gvks {
@@ -167,6 +170,9 @@ func (u *URLBasedValidatingWebhookProvider) CreateValidatingWebhookConfiguration
 	sideEffects := admissionregistrationv1.SideEffectClassNone
 	matchPolicy := admissionregistrationv1.Exact
 	admissionReviewVersions := []string{"v1"}
+	// WARNING: Keep this slice local to the function, for the reason given in
+	// ServiceBasedValidatingWebhookProvider.
+	webhooks := make([]admissionregistrationv1.ValidatingWebhook, 0, len(gvks))
 
 	// Create a webhook for each GVK
 	for _, gvk := range gvks {
