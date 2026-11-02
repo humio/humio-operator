@@ -58,8 +58,8 @@ var _ = Describe("HumioCluster Workload Type Services", func() {
 			nodeSpec := suite.ConstructBasicNodeSpecForHumioCluster(key)
 			nodeSpec.WorkloadTypes = &[]string{"digest", "ingest"}
 			toCreate.Spec.NodePools = append(toCreate.Spec.NodePools, humiov1alpha1.HumioNodePoolSpec{
-				Name:          "extra-pool",
-				HumioNodeSpec: nodeSpec,
+				Name:            "extra-pool",
+				HumioNodeConfig: nodeSpec,
 			})
 
 			suite.UsingClusterBy(key.Name, "Creating HumioCluster with workload services")
@@ -174,8 +174,8 @@ var _ = Describe("HumioCluster Workload Type Services", func() {
 			nodeSpec.WorkloadTypes = &[]string{"digest"}
 			nodeSpec.EnableNodePoolService = ptr.To(false)
 			toCreate.Spec.NodePools = append(toCreate.Spec.NodePools, humiov1alpha1.HumioNodePoolSpec{
-				Name:          "digest-pool",
-				HumioNodeSpec: nodeSpec,
+				Name:            "digest-pool",
+				HumioNodeConfig: nodeSpec,
 			})
 
 			suite.UsingClusterBy(key.Name, "Creating HumioCluster with per-pool service disabled")

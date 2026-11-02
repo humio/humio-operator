@@ -340,6 +340,17 @@ func setupControllers(mgr ctrl.Manager, log logr.Logger, requeuePeriod time.Dura
 			BaseLogger:  log,
 		}).SetupWithManager(mgr)
 	})
+	setupController("HumioNode", func() error {
+		return (&controller.HumioNodeReconciler{
+			Client: mgr.GetClient(),
+			CommonConfig: controller.CommonConfig{
+				RequeuePeriod:    requeuePeriod,
+				EnableFinalizers: enableFinalizers,
+			},
+			HumioClient: humio.NewClient(log, userAgent),
+			BaseLogger:  log,
+		}).SetupWithManager(mgr)
+	})
 	setupController("HumioExternalCluster", func() error {
 		return (&controller.HumioExternalClusterReconciler{
 			Client: mgr.GetClient(),

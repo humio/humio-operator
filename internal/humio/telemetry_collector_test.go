@@ -513,28 +513,28 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "all-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(2)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
 				},
 				{
 					Name: "httponly-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleHTTPOnly}},
 					},
 				},
 				{
 					Name: "ingestonly-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(2)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
 				},
 				{
 					Name: "default-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(1)), // No NODE_ROLES should be included (query-capable)
 					},
 				},
@@ -550,14 +550,14 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-pool-1",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(2)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
 				},
 				{
 					Name: "ingest-pool-2",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -572,14 +572,14 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "all-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
 				},
 				{
 					Name: "httponly-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(2)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleHTTPOnly}},
 					},
@@ -605,7 +605,7 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-only",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(3)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -622,7 +622,7 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "query-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(2)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
@@ -639,7 +639,7 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-only",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(3)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -656,14 +656,14 @@ func TestDiscoverQueryCapableServices(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "active-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleHTTPOnly}},
 					},
 				},
 				{
 					Name: "zero-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(0)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
@@ -746,14 +746,14 @@ func TestCollectTelemetryDataWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "all-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
 				},
 				{
 					Name: "ingest-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -768,14 +768,14 @@ func TestCollectTelemetryDataWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-pool-1",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
 				},
 				{
 					Name: "ingest-pool-2",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -790,14 +790,14 @@ func TestCollectTelemetryDataWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "httponly-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleHTTPOnly}},
 					},
 				},
 				{
 					Name: "ingest-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -812,13 +812,13 @@ func TestCollectTelemetryDataWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "default-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(1)), // No NODE_ROLES
 					},
 				},
 				{
 					Name: "ingest-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -886,14 +886,14 @@ func TestSupportsSearchExecutionWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "all-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleAll}},
 					},
 				},
 				{
 					Name: "ingest-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -907,14 +907,14 @@ func TestSupportsSearchExecutionWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-pool-1",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
 				},
 				{
 					Name: "ingest-pool-2",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleIngestOnly}},
 					},
@@ -928,7 +928,7 @@ func TestSupportsSearchExecutionWithNodeRoles(t *testing.T) {
 			nodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "httponly-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount:            ptr.To(int32(1)),
 						EnvironmentVariables: []corev1.EnvVar{{Name: EnvNodeRoles, Value: NodeRoleHTTPOnly}},
 					},

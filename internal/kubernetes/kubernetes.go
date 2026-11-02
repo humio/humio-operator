@@ -24,13 +24,19 @@ import (
 )
 
 const (
-	NodePoolLabelName        = "humio.com/node-pool"
-	FeatureLabelName         = "humio.com/feature"
-	WorkloadTypeLabelPrefix  = "humio.com/workload-type-"
-	PodMarkedForDataEviction = "humio.com/marked-for-data-eviction"
-	LogScaleClusterVhost     = "humio.com/cluster-vhost"
-	ManagedByLabelKey        = "app.kubernetes.io/managed-by"
-	ManagedByLabelValue      = "humio-operator"
+	NodePoolLabelName = "humio.com/node-pool"
+	// HumioNodeLabelName holds the name of the HumioNode CR that owns a pod. It narrows the owner
+	// lookup in HumioNodeReconciler. Names can be reused, so a match on this label does not prove
+	// ownership. Check the UID in ownerReferences too.
+	HumioNodeLabelName          = "humio.com/humionode"
+	FeatureLabelName            = "humio.com/feature"
+	WorkloadTypeLabelPrefix     = "humio.com/workload-type-"
+	PodMarkedForDataEviction    = "humio.com/marked-for-data-eviction"
+	LogScaleClusterVhost        = "humio.com/cluster-vhost"
+	ManagedByLabelKey           = "app.kubernetes.io/managed-by"
+	ManagedByLabelValue         = "humio-operator"
+	PodMarkedForDataEvictionOn  = "true"
+	PodMarkedForDataEvictionOff = "false"
 )
 
 // LabelsForHumio returns the set of common labels for Humio resources.

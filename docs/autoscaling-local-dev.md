@@ -30,7 +30,7 @@ The autoscaling feature uses **shadow HumioNodePool CRDs** that expose a `/scale
 Key pieces:
 - `HumioNodePoolSpec.Autoscaling` — enables autoscaling on a node pool (sets `EnableIndependentHumioNodePools` feature flag)
 - Shadow `HumioNodePool` CRD — created automatically when autoscaling is enabled; exposes the scale subresource
-- `HumioNodeSpec.NodeCount` (`*int32`) — when `nil`, the pool is HPA-managed; when set explicitly, it's a user override
+- `HumioNodeConfig.NodeCount` (`*int32`) — when `nil`, the pool is HPA-managed; when set explicitly, it's a user override
 - `resolveEffectiveNodeCount` — returns the effective replica count by checking spec override → status desired → autoscaling min → default (2)
 
 ## Environment Variables

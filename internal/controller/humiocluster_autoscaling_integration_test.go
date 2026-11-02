@@ -4,15 +4,16 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
@@ -84,31 +85,22 @@ func init() {
 	_ = humiov1alpha1.AddToScheme(scheme.Scheme)
 }
 
+// TestShadowReadFailure_SafeDegradation verifies that when the shadow HumioNodePool
+// for an HPA-managed pool cannot be read (not found), reverse-sync returns an error and
+// keeps the last known status.desiredReplicas. It uses a fake client and calls the sync
+// function directly, as TestStalenessTracking does.
 func TestShadowReadFailure_SafeDegradation(t *testing.T) {
-	ctx := context.Background()
+	s := runtime.NewScheme()
+	_ = humiov1alpha1.AddToScheme(s)
 
-	cfg, k8sClient, env, err := setupEnvtest()
-	if err != nil {
-		t.Fatalf("Failed to setup envtest: %v", err)
-	}
-	if env != nil {
-		defer func() { _ = teardownEnvtest(env) }()
-	}
-
-	if k8sClient == nil {
-		t.Fatal("Expected non-nil k8s client, got nil")
-	}
-	if cfg == nil {
-		t.Fatal("Expected non-nil rest.Config, got nil")
-	}
-
+	// HPA-managed pool: NodeCount nil + Autoscaling set. Last-known desired = 8.
 	cluster := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster-degradation", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "main",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: nil,
 						Autoscaling: &humiov1alpha1.AutoscalingSpec{
 							MinReplicas: ptr.To(int32(3)),
@@ -119,32 +111,29 @@ func TestShadowReadFailure_SafeDegradation(t *testing.T) {
 			},
 		},
 		Status: humiov1alpha1.HumioClusterStatus{
-			NodePoolStatus: []humiov1alpha1.HumioNodePoolStatus{{Name: "main", DesiredReplicas: 8}},
+			NodePoolStatus: humiov1alpha1.HumioNodePoolStatusList{{Name: "main", DesiredReplicas: 8}},
 		},
 	}
 
-	err = k8sClient.Create(ctx, cluster)
-	assert.NoError(t, err)
+	// No shadow HumioNodePool object exists → shadow read fails (not found).
+	cl := fake.NewClientBuilder().
+		WithScheme(s).
+		WithObjects(cluster).
+		WithStatusSubresource(&humiov1alpha1.HumioCluster{}).
+		Build()
 
-	shadow := &humiov1alpha1.HumioNodePool{}
-	shadowKey := types.NamespacedName{Name: "main", Namespace: "default"}
-	assert.Eventually(t, func() bool {
-		err := k8sClient.Get(ctx, shadowKey, shadow)
-		return err == nil
-	}, 10*time.Second, 500*time.Millisecond, "shadow not created")
+	counter := &stalenessCounter{counts: make(map[string]int)}
 
-	err = k8sClient.Delete(ctx, shadow)
-	assert.NoError(t, err)
+	err := reverseSyncWithStalenessTracking(context.Background(), cl, cluster, "main", counter, nil)
+	assert.Error(t, err, "shadow read failure should surface an error")
 
+	// Safe degradation: the last-known desiredReplicas must be preserved, not corrupted.
 	updated := &humiov1alpha1.HumioCluster{}
-	err = k8sClient.Get(ctx, types.NamespacedName{Name: "test-cluster-degradation", Namespace: "default"}, updated)
+	err = cl.Get(context.Background(), types.NamespacedName{Name: "test-cluster-degradation", Namespace: "default"}, updated)
 	assert.NoError(t, err)
-
 	for _, poolStatus := range updated.Status.NodePoolStatus {
 		if poolStatus.Name == "main" {
 			assert.Equal(t, int32(8), poolStatus.DesiredReplicas, "status.desiredReplicas should retain last-known value")
 		}
 	}
-
-	_ = k8sClient.Delete(ctx, cluster)
 }

@@ -4416,6 +4416,15 @@ spec:
                 - Default
                 - None
                 type: string
+              drainTimeoutSeconds:
+                default: 300
+                description: |-
+                  DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+                  The operator copies the value to each HumioNode when it creates the node. A change affects only
+                  nodes that you create afterwards. It does not shorten a removal that is in progress.
+                format: int32
+                minimum: 1
+                type: integer
               enableNodePoolService:
                 description: |-
                   EnableNodePoolService controls whether the per-node-pool service is created for this pool.
@@ -4669,6 +4678,32 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+              evictionStrategy:
+                default: Drain
+                description: |-
+                  EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+                  It applies only when the enableHumioNodeCRs feature flag is set.
+
+                  Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+                  to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+                  partitions off before the pod stops.
+
+                  WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+                  safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+                  pool. Use DrainTimeout if the removal must end.
+
+                  DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+
+                  Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+                  this way.
+
+                  A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+                  reach nodes that exist already.
+                enum:
+                - Immediate
+                - DrainTimeout
+                - Drain
+                type: string
               expireAfter:
                 description: ExpireAfter is the maximum pod lifetime; pods older than
                   this are cycled using MaxUnavailable/MinReadySeconds/zone-awareness
@@ -8383,6 +8418,18 @@ spec:
 
                       Default: false
                     type: boolean
+                  enableHumioNodeCRs:
+                    default: false
+                    description: |-
+                      EnableHumioNodeCRs (PREVIEW) makes the operator manage pods through HumioNode resources, one for
+                      each pod, instead of creating pods directly. Each HumioNode owns its pod and reports its phase.
+                      The operator removes a HumioNode with the evictionStrategy of its pool. It replaces the pod when
+                      its settings or age no longer match. In a pool that holds HumioNodes, the eviction of
+                      enableDownscalingFeature does not run. When disabled, the operator creates no new HumioNode.
+                      Existing HumioNodes keep their pods, so turning the flag off is not a rollback.
+                      Default: false
+                      Preview: this feature is in a preview state
+                    type: boolean
                   enableIndependentHumioNodePools:
                     default: false
                     description: |-
@@ -8601,6 +8648,40 @@ spec:
                   Service Account that will be attached to the init container in the
                   humio pod.
                 type: string
+              joinBatchSize:
+                default: 2
+                description: |-
+                  JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+                  operator creates the next batch only when every node of the current batch has joined.
+                  It does not change how many pods are replaced at one time during an update.
+                format: int32
+                minimum: 1
+                type: integer
+              joinStrategy:
+                default: PodReady
+                description: |-
+                  JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+                  that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+
+                  PodReady (the default) treats the node as joined when its containers are ready.
+
+                  Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+                  without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+                  with the default probe, "ready" means only that the node's HTTP server answers.
+
+                  The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+                  reaches every node that has not joined yet. A node that has joined stays joined.
+                enum:
+                - PodReady
+                - Timeout
+                type: string
+              joinTimeoutSeconds:
+                description: |-
+                  JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+                  Timeout. It is required when JoinStrategy is Timeout.
+                format: int32
+                minimum: 1
+                type: integer
               license:
                 description: License is the kubernetes secret reference which contains
                   the Humio license
@@ -8653,7 +8734,7 @@ spec:
                   Humio cluster pods that share a set of configuration.
                 items:
                   description: HumioNodePoolSpec is used to attach a name to an instance
-                    of HumioNodeSpec
+                    of HumioNodeConfig
                   properties:
                     clusterName:
                       description: |-
@@ -8721,7 +8802,7 @@ spec:
                       type: object
                       x-kubernetes-map-type: atomic
                     spec:
-                      description: HumioNodeSpec contains a collection of various
+                      description: HumioNodeConfig contains a collection of various
                         configurations that are specific to a given group of LogScale
                         pods.
                       properties:
@@ -12954,6 +13035,15 @@ spec:
                           - Default
                           - None
                           type: string
+                        drainTimeoutSeconds:
+                          default: 300
+                          description: |-
+                            DrainTimeoutSeconds is the time to wait when EvictionStrategy is DrainTimeout.
+                            The operator copies the value to each HumioNode when it creates the node. A change affects only
+                            nodes that you create afterwards. It does not shorten a removal that is in progress.
+                          format: int32
+                          minimum: 1
+                          type: integer
                         enableNodePoolService:
                           description: |-
                             EnableNodePoolService controls whether the per-node-pool service is created for this pool.
@@ -13176,6 +13266,32 @@ spec:
                                 x-kubernetes-map-type: atomic
                             type: object
                           type: array
+                        evictionStrategy:
+                          default: Drain
+                          description: |-
+                            EvictionStrategy controls how the operator removes a node of this pool before it deletes the pod.
+                            It applies only when the enableHumioNodeCRs feature flag is set.
+
+                            Drain (the default) asks LogScale to evict the node. It waits until LogScale reports the node safe
+                            to remove. Then it deletes the pod and unregisters the node. Only this value hands the node's
+                            partitions off before the pod stops.
+
+                            WARNING: Drain has no time limit. A node that holds data found nowhere else never reports itself
+                            safe to remove. That removal never ends, and it blocks later removals and pod replacements in the
+                            pool. Use DrainTimeout if the removal must end.
+
+                            DrainTimeout waits DrainTimeoutSeconds and then deletes the pod. It does not hand off partitions.
+
+                            Immediate deletes the pod at once and does not tell LogScale. Older operator versions behave
+                            this way.
+
+                            A HumioNode that you create by hand defaults to Immediate. A change to this field does not
+                            reach nodes that exist already.
+                          enum:
+                          - Immediate
+                          - DrainTimeout
+                          - Drain
+                          type: string
                         expireAfter:
                           description: ExpireAfter is the maximum pod lifetime; pods
                             older than this are cycled using MaxUnavailable/MinReadySeconds/zone-awareness
@@ -17014,6 +17130,40 @@ spec:
                             Service Account that will be attached to the init container
                             in the humio pod.
                           type: string
+                        joinBatchSize:
+                          default: 2
+                          description: |-
+                            JoinBatchSize is the largest number of new nodes of this pool that join at one time. The
+                            operator creates the next batch only when every node of the current batch has joined.
+                            It does not change how many pods are replaced at one time during an update.
+                          format: int32
+                          minimum: 1
+                          type: integer
+                        joinStrategy:
+                          default: PodReady
+                          description: |-
+                            JoinStrategy decides when a new node of this pool counts as joined. It applies only to pods
+                            that a HumioNode owns, so only when the enableHumioNodeCRs feature flag is set.
+
+                            PodReady (the default) treats the node as joined when its containers are ready.
+
+                            Timeout treats the node as joined when its containers have stayed ready for JoinTimeoutSeconds
+                            without a break. A readiness drop starts the count again. Timeout makes no call to LogScale:
+                            with the default probe, "ready" means only that the node's HTTP server answers.
+
+                            The value is read from the pool each time, and it is not copied onto the HumioNode. A change
+                            reaches every node that has not joined yet. A node that has joined stays joined.
+                          enum:
+                          - PodReady
+                          - Timeout
+                          type: string
+                        joinTimeoutSeconds:
+                          description: |-
+                            JoinTimeoutSeconds is the time a new node's containers must stay ready when JoinStrategy is
+                            Timeout. It is required when JoinStrategy is Timeout.
+                          format: int32
+                          minimum: 1
+                          type: integer
                         nodeCount:
                           description: NodeCount is the desired number of humio cluster
                             nodes
@@ -19291,6 +19441,10 @@ spec:
                       - message: dnsConfig is required when dnsPolicy is None
                         rule: '!has(self.dnsPolicy) || self.dnsPolicy != ''None''
                           || has(self.dnsConfig)'
+                      - message: joinTimeoutSeconds is required when joinStrategy
+                          is Timeout
+                        rule: '!has(self.joinStrategy) || self.joinStrategy != ''Timeout''
+                          || has(self.joinTimeoutSeconds)'
                   required:
                   - name
                   type: object
@@ -21708,6 +21862,9 @@ spec:
             x-kubernetes-validations:
             - message: dnsConfig is required when dnsPolicy is None
               rule: '!has(self.dnsPolicy) || self.dnsPolicy != ''None'' || has(self.dnsConfig)'
+            - message: joinTimeoutSeconds is required when joinStrategy is Timeout
+              rule: '!has(self.joinStrategy) || self.joinStrategy != ''Timeout'' ||
+                has(self.joinTimeoutSeconds)'
           status:
             description: HumioClusterStatus defines the observed state of HumioCluster.
             properties:
@@ -21820,6 +21977,27 @@ spec:
                     desiredReplicas:
                       description: DesiredReplicas is the target number of nodes for
                         this node pool
+                      format: int32
+                      type: integer
+                    humioNodesJoined:
+                      description: |-
+                        HumioNodesJoined counts this pool's HumioNodes that have joined and are Active. Each HumioNode
+                        is in exactly one of the HumioNodes counts. Legacy pods are in none of them.
+                      format: int32
+                      type: integer
+                    humioNodesJoining:
+                      description: HumioNodesJoining counts this pool's HumioNodes
+                        that are still joining.
+                      format: int32
+                      type: integer
+                    humioNodesRemoving:
+                      description: HumioNodesRemoving counts this pool's HumioNodes
+                        that are being removed.
+                      format: int32
+                      type: integer
+                    humioNodesReplacing:
+                      description: HumioNodesReplacing counts this pool's HumioNodes
+                        that are replacing their pod.
                       format: int32
                       type: integer
                     name:

@@ -63,7 +63,7 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 	}
 
 	if (hc.Spec.NodeCount != nil && *hc.Spec.NodeCount > 0) || (hc.Spec.NodeCount == nil && hc.Spec.Autoscaling != nil) {
-		if err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeSpec); err != nil {
+		if err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeConfig); err != nil {
 			return fmt.Errorf("failed to ensure main node pool shadow resource: %w", err)
 		}
 		// Forward-sync main pool
@@ -86,7 +86,7 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 	}
 
 	for _, nodePoolSpec := range hc.Spec.NodePools {
-		if err := r.ensureShadowNodePool(ctx, hc, nodePoolSpec.Name, nodePoolSpec.HumioNodeSpec); err != nil {
+		if err := r.ensureShadowNodePool(ctx, hc, nodePoolSpec.Name, nodePoolSpec.HumioNodeConfig); err != nil {
 			return fmt.Errorf("failed to ensure shadow resource for node pool %s: %w", nodePoolSpec.Name, err)
 		}
 		// Forward-sync node pool
@@ -95,7 +95,7 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 		if err := r.Get(ctx, shadowKey, shadow); err != nil {
 			return err
 		}
-		if err := forwardSyncNodeCount(ctx, r.Client, shadow, nodePoolSpec.HumioNodeSpec.NodeCount); err != nil {
+		if err := forwardSyncNodeCount(ctx, r.Client, shadow, nodePoolSpec.HumioNodeConfig.NodeCount); err != nil {
 			return err
 		}
 		if err := forwardSyncAutoscaling(ctx, r.Client, shadow, nodePoolSpec.Autoscaling); err != nil {
@@ -111,7 +111,7 @@ func (r *HumioClusterReconciler) ensureNodePoolResources(ctx context.Context, hc
 	return r.cleanupOrphanedShadowNodePools(ctx, hc, pods, r.stalenessCounters)
 }
 
-func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *humiov1alpha1.HumioCluster, poolName string, nodeSpec humiov1alpha1.HumioNodeSpec) error {
+func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *humiov1alpha1.HumioCluster, poolName string, nodeSpec humiov1alpha1.HumioNodeConfig) error {
 	resourceName := shadowNodePoolResourceName(hc.Name, poolName)
 	nodePoolLabels := kubernetes.MatchingLabelsForHumioNodePool(hc.Name, resourceName)
 
@@ -130,11 +130,11 @@ func (r *HumioClusterReconciler) ensureShadowNodePool(ctx context.Context, hc *h
 			},
 		},
 		Spec: humiov1alpha1.HumioNodePoolSpec{
-			Name:          poolName,
-			ClusterName:   hc.Name,
-			Selector:      selector,
-			NodeCount:     nodeCountOrDefault(nodeSpec.NodeCount, nodeSpec.Autoscaling),
-			HumioNodeSpec: nodeSpec,
+			Name:            poolName,
+			ClusterName:     hc.Name,
+			Selector:        selector,
+			NodeCount:       nodeCountOrDefault(nodeSpec.NodeCount, nodeSpec.Autoscaling),
+			HumioNodeConfig: nodeSpec,
 		},
 	}
 

@@ -108,7 +108,7 @@ func TestEnsureWorkloadLabels_RemovesStaleLabels(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						WorkloadTypes: &ingestOnly,
 					},
 				},
@@ -177,7 +177,7 @@ func TestEnsureWorkloadLabels_OverlappingPools(t *testing.T) {
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "combo",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						WorkloadTypes: &workloadTypes,
 					},
 				},

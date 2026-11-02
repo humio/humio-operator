@@ -28,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -112,10 +113,16 @@ func MarkPodAsRunningIfUsingEnvtest(ctx context.Context, k8sClient client.Client
 
 	UsingClusterBy(clusterName, fmt.Sprintf("Simulating %s container starts up and is marked Ready", containerName))
 	pod.Status.PodIP = "192.168.0.1"
+	// The HumioNode join decision reads ContainersReady, never Ready, so both are needed.
 	pod.Status.Conditions = []corev1.PodCondition{
 		{
 			Type:   corev1.PodReady,
 			Status: corev1.ConditionTrue,
+		},
+		{
+			Type:               corev1.ContainersReady,
+			Status:             corev1.ConditionTrue,
+			LastTransitionTime: metav1.Now(),
 		},
 	}
 
@@ -252,11 +259,11 @@ func CleanupBootstrapToken(ctx context.Context, k8sClient client.Client, hbt *hu
 	}
 }
 
-func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alpha1.HumioNodeSpec {
+func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alpha1.HumioNodeConfig {
 	storageClassNameStandard := "standard"
 	userID := int64(65534)
 
-	nodeSpec := humiov1alpha1.HumioNodeSpec{
+	nodeSpec := humiov1alpha1.HumioNodeConfig{
 		Image:             versions.DefaultHumioImageVersion(),
 		ExtraKafkaConfigs: "security.protocol=PLAINTEXT",
 		NodeCount:         ptr.To(int32(1)),
@@ -397,7 +404,7 @@ func ConstructBasicSingleNodeHumioCluster(key types.NamespacedName, useAutoCreat
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
 			TargetReplicationFactor: 1,
-			HumioNodeSpec:           ConstructBasicNodeSpecForHumioCluster(key),
+			HumioNodeConfig:         ConstructBasicNodeSpecForHumioCluster(key),
 		},
 	}
 
@@ -603,7 +610,7 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 			if err != nil {
 				return map[corev1.PodPhase]int{}
 			}
-			Expect(updatedClusterPods).To(HaveLen(int(*cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount)))
+			Expect(updatedClusterPods).To(HaveLen(int(*cluster.Spec.NodePools[idx].HumioNodeConfig.NodeCount)))
 
 			for _, pod := range updatedClusterPods {
 				phaseToCount[pod.Status.Phase] += 1
@@ -611,7 +618,7 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 
 			return phaseToCount
 
-		}, testTimeout, TestInterval).Should(HaveKeyWithValue(corev1.PodRunning, int(*cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount)))
+		}, testTimeout, TestInterval).Should(HaveKeyWithValue(corev1.PodRunning, int(*cluster.Spec.NodePools[idx].HumioNodeConfig.NodeCount)))
 	}
 }
 
@@ -695,7 +702,7 @@ func verifyNumClusterPods(ctx context.Context, k8sClient client.Client, key type
 			clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(cluster, &cluster.Spec.NodePools[idx]).GetPodLabels())
 			_ = MarkPodsAsRunningIfUsingEnvtest(ctx, k8sClient, clusterPods, key.Name)
 			return clusterPods
-		}, testTimeout, TestInterval).Should(HaveLen(int(*pool.HumioNodeSpec.NodeCount)))
+		}, testTimeout, TestInterval).Should(HaveLen(int(*pool.HumioNodeConfig.NodeCount)))
 	}
 }
 
@@ -743,7 +750,72 @@ func simulateHashedBootstrapTokenCreation(ctx context.Context, k8sClient client.
 	bootstrapSecretData := map[string][]byte{bootstrapTokenHashedSecretKey: []byte("P2HS9.20.r+ZbMqd0pHF65h3yQiOt8n1xNytv/4ePWKIj3cElP7gt8YD+gOtdGGvJYmG229kyFWLs6wXx9lfSDiRGGu/xuQ"), bootstrapTokenSecretKey: []byte("cYsrKi6IeyOJVzVIdmVK3M6RGl4y9GpgduYKXk4qWvvj")}
 	bootstrapTokenSecretName := fmt.Sprintf("%s-%s", key.Name, kubernetes.BootstrapTokenSecretNameSuffix)
 	bootstrapSecret := kubernetes.ConstructSecret(key.Name, key.Namespace, bootstrapTokenSecretName, bootstrapSecretData, nil, nil)
-	Expect(k8sClient.Create(ctx, bootstrapSecret)).To(Succeed())
+	// A suite that registers the HumioBootstrapTokenReconciler (for example suite/resources) may
+	// create this secret first. Its copy has empty data, because Create drops the status token
+	// refs. Overwrite the data, so that specs see the token values below.
+	Eventually(func() error {
+		err := k8sClient.Create(ctx, bootstrapSecret)
+		if !k8serrors.IsAlreadyExists(err) {
+			return err
+		}
+		existingSecret := &corev1.Secret{}
+		if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: key.Namespace, Name: bootstrapTokenSecretName}, existingSecret); err != nil {
+			return err
+		}
+		existingSecret.Data = bootstrapSecretData
+		return k8sClient.Update(ctx, existingSecret)
+	}, DefaultTestTimeout, TestInterval).Should(Succeed())
+}
+
+// SimulateHumioClusterCreatingBootstrapToken creates the HumioBootstrapToken, with its owner
+// reference, as HumioClusterReconciler.ensureHumioClusterBootstrapToken does.
+//
+// A suite without a HumioClusterReconciler must call this first. Otherwise
+// SimulateHumioBootstrapTokenCreatingSecretAndUpdatingStatus waits for a resource that never
+// appears.
+// It sets no status, because a Create cannot carry status. Call
+// SimulateHumioBootstrapTokenCreatingSecretAndUpdatingStatus afterwards. newPodAttachments
+// needs that status.
+// It is idempotent: under envtest simulateHashedBootstrapTokenCreation has already created the
+// resource.
+func SimulateHumioClusterCreatingBootstrapToken(ctx context.Context, k8sClient client.Client, cluster *humiov1alpha1.HumioCluster) {
+	UsingClusterBy(cluster.Name, "Simulating HumioClusterReconciler creating the HumioBootstrapToken resource")
+	humioBootstrapToken := kubernetes.ConstructHumioBootstrapToken(cluster.Name, cluster.Namespace)
+	Expect(controllerutil.SetControllerReference(cluster, humioBootstrapToken, k8sClient.Scheme())).To(Succeed())
+
+	err := k8sClient.Create(ctx, humioBootstrapToken)
+	if k8serrors.IsAlreadyExists(err) {
+		return
+	}
+	Expect(err).To(Succeed())
+}
+
+// SimulateHumioClusterCreatingServiceAccount creates the humio ServiceAccount of every node pool,
+// with its owner reference, as HumioClusterReconciler.ensureServiceAccountExists does.
+//
+// A suite without a HumioClusterReconciler needs this. On a real cluster the ServiceAccount
+// admission plugin refuses a pod whose service account does not exist. Envtest runs no such
+// plugin, so a suite that omits this passes there and fails on a real cluster.
+// It is idempotent.
+func SimulateHumioClusterCreatingServiceAccount(ctx context.Context, k8sClient client.Client, cluster *humiov1alpha1.HumioCluster) {
+	pools := make([]*controller.HumioNodePool, 0, 1+len(cluster.Spec.NodePools))
+	pools = append(pools, controller.NewHumioNodeManagerFromHumioCluster(cluster))
+	for i := range cluster.Spec.NodePools {
+		pools = append(pools, controller.NewHumioNodeManagerFromHumioNodePool(cluster, &cluster.Spec.NodePools[i]))
+	}
+	for _, hnp := range pools {
+		UsingClusterBy(cluster.Name, fmt.Sprintf("Simulating HumioClusterReconciler creating service account %s", hnp.GetHumioServiceAccountName()))
+
+		serviceAccount := kubernetes.ConstructServiceAccount(hnp.GetHumioServiceAccountName(), hnp.GetNamespace(),
+			hnp.GetHumioServiceAccountAnnotations(), hnp.GetNodePoolLabels())
+		Expect(controllerutil.SetControllerReference(cluster, serviceAccount, k8sClient.Scheme())).To(Succeed())
+
+		err := k8sClient.Create(ctx, serviceAccount)
+		if k8serrors.IsAlreadyExists(err) {
+			continue
+		}
+		Expect(err).To(Succeed())
+	}
 }
 
 func verifyNumPodsContainerStatusReady(ctx context.Context, k8sClient client.Client, key types.NamespacedName, cluster *humiov1alpha1.HumioCluster, testTimeout time.Duration) {
@@ -772,14 +844,21 @@ func verifyNumPodsContainerStatusReady(ctx context.Context, k8sClient client.Cli
 				}
 			}
 			return numPodsReady
-		}, testTimeout, TestInterval).Should(BeIdenticalTo(int(*cluster.Spec.NodePools[idx].HumioNodeSpec.NodeCount)))
+		}, testTimeout, TestInterval).Should(BeIdenticalTo(int(*cluster.Spec.NodePools[idx].HumioNodeConfig.NodeCount)))
 	}
 }
 
 func verifyInitContainers(ctx context.Context, k8sClient client.Client, key types.NamespacedName, cluster *humiov1alpha1.HumioCluster) []corev1.Pod {
-	var clusterPods []corev1.Pod
-	if controller.NewHumioNodeManagerFromHumioCluster(cluster).GetNodeCount() > 0 {
-		clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(cluster).GetPodLabels())
+	// Select with GetPodLabels, not GetCommonClusterLabels. The common labels have no node-pool
+	// key, so they match the pods of every pool. The cached client lists in random order, so
+	// clusterPods[0] could be a pod of another pool, and the check fails at random.
+	// The node-count guard is needed: a cluster with only node pools has spec.nodeCount 0 and no
+	// pods in the cluster-level pool. Guard on the count, not on len(clusterPods), so that a
+	// pool that should have pods and has none still fails.
+	clusterNodeManager := controller.NewHumioNodeManagerFromHumioCluster(cluster)
+	if clusterNodeManager.GetNodeCount() > 0 {
+		clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, clusterNodeManager.GetPodLabels())
+		Expect(clusterPods).ToNot(BeEmpty(), "the cluster-level node pool has a non-zero node count but no pods")
 		humioIdx, err := kubernetes.GetContainerIndexByName(clusterPods[0], controller.HumioContainerName)
 		Expect(err).ToNot(HaveOccurred())
 		humioContainerArgs := strings.Join(clusterPods[0].Spec.Containers[humioIdx].Args, " ")
@@ -794,8 +873,15 @@ func verifyInitContainers(ctx context.Context, k8sClient client.Client, key type
 		}
 	}
 
+	var clusterPods []corev1.Pod
 	for idx := range cluster.Spec.NodePools {
-		clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioNodePool(cluster, &cluster.Spec.NodePools[idx]).GetPodLabels())
+		nodePoolManager := controller.NewHumioNodeManagerFromHumioNodePool(cluster, &cluster.Spec.NodePools[idx])
+		if nodePoolManager.GetNodeCount() == 0 {
+			continue
+		}
+		clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, nodePoolManager.GetPodLabels())
+		Expect(clusterPods).ToNot(BeEmpty(),
+			fmt.Sprintf("node pool %s has a non-zero node count but no pods", nodePoolManager.GetNodePoolName()))
 		humioIdx, err := kubernetes.GetContainerIndexByName(clusterPods[0], controller.HumioContainerName)
 		Expect(err).ToNot(HaveOccurred())
 		humioContainerArgs := strings.Join(clusterPods[0].Spec.Containers[humioIdx].Args, " ")
@@ -894,8 +980,8 @@ func SimulateHumioBootstrapTokenCreatingSecretAndUpdatingStatus(ctx context.Cont
 			}
 		}
 		for _, nodePool := range cluster.Spec.NodePools {
-			if nodePool.HumioNodeSpec.Image != "" {
-				bootstrapImage = nodePool.HumioNodeSpec.Image
+			if nodePool.HumioNodeConfig.Image != "" {
+				bootstrapImage = nodePool.HumioNodeConfig.Image
 				break
 			}
 			if nodePool.ImageSource != nil {

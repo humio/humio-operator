@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	"github.com/humio/humio-operator/internal/kubernetes"
 )
 
 func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenCountAboveZero(t *testing.T) {
@@ -29,7 +32,7 @@ func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenCountAboveZero(t *testing.T) {
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: ptr.To(int32(3)),
 		},
 	}
@@ -50,7 +53,7 @@ func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenNoPods(t *testing.T) {
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: ptr.To(int32(0)),
 		},
 	}
@@ -96,7 +99,7 @@ func TestEnsureEmptyNodePoolHasNoPods_DeletesNewestPod(t *testing.T) {
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: ptr.To(int32(0)),
 		},
 	}
@@ -142,7 +145,7 @@ func TestEnsureEmptyNodePoolHasNoPods_SkipsAlreadyDeleting(t *testing.T) {
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: ptr.To(int32(0)),
 		},
 	}
@@ -178,7 +181,7 @@ func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenAutoscalingTransientZero(t *testi
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			Autoscaling: &humiov1alpha1.AutoscalingSpec{
 				MinReplicas: ptr.To(int32(0)),
 				MaxReplicas: 5,
@@ -222,7 +225,7 @@ func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenDownscalingEnabled(t *testing.T) 
 	hnp := &HumioNodePool{
 		namespace:   "default",
 		clusterName: "test-cluster",
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			NodeCount: ptr.To(int32(0)),
 			Image:     "humio/humio-core:1.175.0",
 		},
@@ -236,4 +239,178 @@ func TestEnsureEmptyNodePoolHasNoPods_NoOp_WhenDownscalingEnabled(t *testing.T) 
 	var remaining corev1.PodList
 	require.NoError(t, fakeClient.List(context.Background(), &remaining, client.InNamespace("default")))
 	assert.Len(t, remaining.Items, 1, "pod must survive — processDownscaling handles eviction")
+}
+
+// TestHasNoUnusedNodePoolStatusKeepsZeroCountPool checks both outcomes of hasNoUnusedNodePoolStatus.
+// If it strips the status entry of a zero-count pool, the next reconcile adds the entry again.
+func TestHasNoUnusedNodePoolStatusKeepsZeroCountPool(t *testing.T) {
+	reconciler := &HumioClusterReconciler{Log: logr.Discard()}
+
+	hc := &humiov1alpha1.HumioCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "humiocluster", Namespace: testClusterNamespace},
+		Spec: humiov1alpha1.HumioClusterSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(2))},
+			NodePools: []humiov1alpha1.HumioNodePoolSpec{{
+				Name:            "ingest-only",
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(0))},
+			}},
+		},
+	}
+
+	pools := getHumioNodePoolManagers(hc)
+
+	t.Run("a pool configured with zero nodes keeps its status entry", func(t *testing.T) {
+		hc.Status.NodePoolStatus = []humiov1alpha1.HumioNodePoolStatus{
+			{Name: "humiocluster", State: humiov1alpha1.HumioClusterStateRunning},
+			{Name: "humiocluster-ingest-only", State: humiov1alpha1.HumioClusterStateRunning},
+		}
+
+		ok, _ := reconciler.hasNoUnusedNodePoolStatus(hc, &pools)
+		assert.True(t, ok,
+			"a pool present in spec.nodePools is configured, so its status entry must survive "+
+				"a node count of zero; stripping it forges the revision reset that storms")
+	})
+
+	t.Run("a pool absent from the spec still loses its status entry", func(t *testing.T) {
+		// Without this removal the status list grows without limit.
+		hc.Status.NodePoolStatus = []humiov1alpha1.HumioNodePoolStatus{
+			{Name: "humiocluster", State: humiov1alpha1.HumioClusterStateRunning},
+			{Name: "humiocluster-deleted-pool", State: humiov1alpha1.HumioClusterStateRunning},
+		}
+
+		ok, idx := reconciler.hasNoUnusedNodePoolStatus(hc, &pools)
+		assert.False(t, ok, "a pool no longer in the spec must be reported for cleanup")
+		assert.Equal(t, "humiocluster-deleted-pool", hc.Status.NodePoolStatus[idx].Name,
+			"the reported index must point at the unconfigured pool, not a valid one")
+	})
+}
+
+// TestEnsureEmptyNodePoolHasNoPods drives a pool to a stable state and counts the pods left.
+// It leaves the pods of a HumioNode to their CR. Otherwise the HumioNode reconciler builds each
+// deleted pod again while its CR exists.
+func TestEnsureEmptyNodePoolHasNoPods(t *testing.T) {
+	const clusterName = "humiocluster"
+	const poolName = clusterName
+
+	tests := []struct {
+		name          string
+		nodeCount     int32
+		legacyPods    int
+		adoptedPods   int
+		wantPodsAfter int
+		wantRequeue   bool
+	}{
+		{
+			name:          "a pool at zero has its legacy pods deleted",
+			nodeCount:     0,
+			legacyPods:    2,
+			wantPodsAfter: 0,
+		},
+		{
+			name: "a pool with nodes is left entirely alone",
+			// Without the nodeCount == 0 scope this would delete a pod that processDownscaling
+			// must evict first.
+			nodeCount:     2,
+			legacyPods:    3,
+			wantPodsAfter: 3,
+		},
+		{
+			name: "HumioNode-owned pods are left to their CR's cascade",
+			// A deletion here and the CR cascade would race. The HumioNode reconciler would build
+			// the pod again before its CR is removed.
+			nodeCount:     0,
+			adoptedPods:   2,
+			wantPodsAfter: 2,
+		},
+		{
+			name:          "a mixed pool at zero loses only its legacy pods",
+			nodeCount:     0,
+			legacyPods:    2,
+			adoptedPods:   1,
+			wantPodsAfter: 1,
+		},
+		{
+			name:          "an already-empty pool at zero is a no-op",
+			nodeCount:     0,
+			wantPodsAfter: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			scheme := runtime.NewScheme()
+			assert.NoError(t, humiov1alpha1.AddToScheme(scheme))
+			assert.NoError(t, corev1.AddToScheme(scheme))
+
+			hc := newCountingTestCluster(clusterName, tt.nodeCount)
+			builder := fake.NewClientBuilder().WithScheme(scheme).WithObjects(hc)
+			for i := 0; i < tt.legacyPods; i++ {
+				builder = builder.WithObjects(legacyPod(fmt.Sprintf("legacy-%d", i), clusterName, poolName))
+			}
+			for i := 0; i < tt.adoptedPods; i++ {
+				builder = builder.WithObjects(humioNodeOwnedPod(
+					fmt.Sprintf("adopted-%d", i), clusterName, poolName, fmt.Sprintf("cr-%d", i)))
+			}
+			fakeClient := builder.Build()
+
+			reconciler := &HumioClusterReconciler{Client: fakeClient, Log: logr.Discard()}
+			hnp := NewHumioNodeManagerFromHumioCluster(hc)
+
+			// Each reconcile deletes one pod, so repeat until the result is empty. The bound makes
+			// the test fail if the loop never ends.
+			var calls int
+			for calls = 0; calls < 20; calls++ {
+				result, err := reconciler.ensureEmptyNodePoolHasNoPods(context.Background(), hnp)
+				assert.NoError(t, err)
+				if result.IsZero() {
+					break
+				}
+			}
+			assert.Less(t, calls, 20, "did not reach a stable state")
+
+			pods, err := kubernetes.ListPods(context.Background(), fakeClient, testClusterNamespace,
+				kubernetes.MatchingLabelsForHumioNodePool(clusterName, poolName))
+			assert.NoError(t, err)
+			assert.Len(t, pods, tt.wantPodsAfter)
+		})
+	}
+}
+
+// The HumioNodes of an empty pool go first, and the legacy pods after them. A HumioNode may be
+// draining, and a legacy pod deleted here gets no drain at all. Delete both kinds together, and the
+// pool loses nodes faster than LogScale can move their data.
+func TestEnsureEmptyNodePoolHasNoPodsWaitsForHumioNodes(t *testing.T) {
+	const clusterName = "humiocluster"
+	now := metav1.NewTime(time.Unix(1_700_000_000, 0))
+
+	for _, live := range []bool{true, false} {
+		name := "a terminating HumioNode holds the legacy pods back"
+		if live {
+			name = "a live HumioNode holds the legacy pods back"
+		}
+		t.Run(name, func(t *testing.T) {
+			scheme := runtime.NewScheme()
+			assert.NoError(t, humiov1alpha1.AddToScheme(scheme))
+			assert.NoError(t, corev1.AddToScheme(scheme))
+
+			hc := newCountingTestCluster(clusterName, 0)
+			record := existingHumioNode("cr-draining", clusterName, clusterName)
+			if !live {
+				record.DeletionTimestamp = &now
+				record.Finalizers = []string{HumioNodeFinalizer}
+			}
+			fakeClient := fake.NewClientBuilder().WithScheme(scheme).
+				WithObjects(hc, record, legacyPod("legacy-a", clusterName, clusterName)).Build()
+
+			reconciler := &HumioClusterReconciler{Client: fakeClient, Log: logr.Discard()}
+			_, err := reconciler.ensureEmptyNodePoolHasNoPods(context.Background(),
+				NewHumioNodeManagerFromHumioCluster(hc))
+			assert.NoError(t, err)
+
+			var pod corev1.Pod
+			assert.NoError(t, fakeClient.Get(context.Background(),
+				client.ObjectKey{Namespace: testClusterNamespace, Name: "legacy-a"}, &pod),
+				"the legacy pod must wait until the pool holds no HumioNode")
+		})
+	}
 }

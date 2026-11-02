@@ -65,7 +65,7 @@ func TestConstructBasePodDNSFields(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			hc := &humiov1alpha1.HumioCluster{
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image:     "humio/humio:latest",
 						DNSPolicy: tt.dnsPolicy,
 						DNSConfig: tt.dnsConfig,

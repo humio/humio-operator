@@ -52,7 +52,7 @@ func TestShadowNodePoolForeignCollision(t *testing.T) {
 			UID:       types.UID("test-cluster-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:latest",
 			},
@@ -150,7 +150,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 				Finalizers:        []string{"humio.com/finalizer"},
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
@@ -192,7 +192,7 @@ func TestShadowNodePoolDeletionTimestamp(t *testing.T) {
 				Namespace: "default",
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
@@ -247,7 +247,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 				UID:       types.UID("test-cluster-uid"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:latest",
 				},
@@ -332,7 +332,7 @@ func TestShadowNodePoolFinalizer(t *testing.T) {
 				UID:       types.UID("test-cluster-2-uid"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:latest",
 				},
@@ -414,7 +414,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 				UID:       types.UID("test-cluster-uid"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(5)),
 					Image:     "humio/humio:1.0.0",
 				},
@@ -448,8 +448,8 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 		// Assert top-level .Spec.NodeCount is set
 		assert.Equal(t, int32(5), shadowNodePool.Spec.NodeCount, ".Spec.NodeCount (top-level) should be set to 5")
 
-		// Assert embedded .Spec.HumioNodeSpec.NodeCount remains at its original value
-		assert.Equal(t, ptr.To(int32(5)), shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount (embedded) should be set to 5")
+		// Assert embedded .Spec.HumioNodeConfig.NodeCount remains at its original value
+		assert.Equal(t, ptr.To(int32(5)), shadowNodePool.Spec.HumioNodeConfig.NodeCount, ".Spec.HumioNodeConfig.NodeCount (embedded) should be set to 5")
 	})
 
 	t.Run("Both fields should coexist independently", func(t *testing.T) {
@@ -460,7 +460,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 				UID:       types.UID("test-cluster-2-uid"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 					Image:     "humio/humio:1.0.0",
 				},
@@ -493,12 +493,12 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 
 		// Both fields should have the same value from the source
 		assert.Equal(t, int32(3), shadowNodePool.Spec.NodeCount, ".Spec.NodeCount should be 3")
-		assert.Equal(t, ptr.To(int32(3)), shadowNodePool.Spec.HumioNodeSpec.NodeCount, ".Spec.HumioNodeSpec.NodeCount should be 3")
+		assert.Equal(t, ptr.To(int32(3)), shadowNodePool.Spec.HumioNodeConfig.NodeCount, ".Spec.HumioNodeConfig.NodeCount should be 3")
 
 		// Verify they are independent by checking their types and storage
 		// Top-level is int32, embedded is *int32
 		assert.IsType(t, int32(0), shadowNodePool.Spec.NodeCount, "top-level NodeCount should be int32")
-		assert.IsType(t, (*int32)(nil), shadowNodePool.Spec.HumioNodeSpec.NodeCount, "embedded NodeCount should be *int32")
+		assert.IsType(t, (*int32)(nil), shadowNodePool.Spec.HumioNodeConfig.NodeCount, "embedded NodeCount should be *int32")
 	})
 
 	t.Run("nodeCount=0 should return replicas=0 boundary condition", func(t *testing.T) {
@@ -509,7 +509,7 @@ func TestShadowNodePool_FlattenedNodeCount(t *testing.T) {
 				UID:       types.UID("test-cluster-zero-uid"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(0)),
 					Image:     "humio/humio:1.0.0",
 				},
@@ -565,7 +565,7 @@ func TestShadowNodePool_NilNodeCountNoAutoscaling_SkipsMainPool(t *testing.T) {
 			UID:       types.UID("test-cluster-nopool-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount:   nil, // omitted — user manages all pods via named pools
 				Autoscaling: nil, // no HPA on root
 				Image:       "humio/humio:1.0.0",
@@ -575,8 +575,8 @@ func TestShadowNodePool_NilNodeCountNoAutoscaling_SkipsMainPool(t *testing.T) {
 				EnableIndependentHumioNodePools: true,
 			},
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
-				{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
-				{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(3))}},
+				{Name: "ingest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(2))}},
+				{Name: "digest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(3))}},
 			},
 		},
 	}
@@ -625,7 +625,7 @@ func TestShadowNodePool_NilNodeCountWithAutoscaling_CreatesMainPool(t *testing.T
 			UID:       types.UID("test-cluster-hpa2-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: nil, // HPA manages replicas
 				Image:     "humio/humio:1.0.0",
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{
@@ -675,7 +675,7 @@ func TestShadowNodePool_ExplicitNodeCountPositive_CreatesMainPool(t *testing.T) 
 			UID:       types.UID("test-cluster-explicit-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount:   ptr.To(int32(3)),
 				Autoscaling: nil, // no HPA, fixed size
 				Image:       "humio/humio:1.0.0",
@@ -774,7 +774,7 @@ func TestShadowNodePoolStatusPatch(t *testing.T) {
 					UID:       types.UID("test-cluster-uid"),
 				},
 				Spec: humiov1alpha1.HumioClusterSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: ptr.To(int32(3)),
 						Image:     "humio/humio:1.0.0",
 					},
@@ -891,15 +891,15 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-1"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
 				},
 				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
-					{Name: "digest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(4))}},
+					{Name: "ingest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(2))}},
+					{Name: "digest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(4))}},
 				},
 			},
 		}
@@ -938,7 +938,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-2"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -973,7 +973,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-3"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1013,14 +1013,14 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-4"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 					EnableIndependentHumioNodePools: true,
 				},
 				NodePools: []humiov1alpha1.HumioNodePoolSpec{
-					{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
+					{Name: "ingest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(2))}},
 				},
 			},
 		}
@@ -1057,7 +1057,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-5"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1097,7 +1097,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-6"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(3)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1134,7 +1134,7 @@ func TestShadowNodePoolIntegration(t *testing.T) {
 				UID:       types.UID("uid-7"),
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					NodeCount: ptr.To(int32(7)),
 				},
 				OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1174,14 +1174,14 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 			UID:       types.UID("uid-immut"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
 				EnableIndependentHumioNodePools: true,
 			},
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
-				{Name: "ingest", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(2))}},
+				{Name: "ingest", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(2))}},
 			},
 		},
 	}
@@ -1207,7 +1207,7 @@ func TestShadowNodePoolImmutability(t *testing.T) {
 	assert.Equal(t, int32(2), shadow.Spec.NodeCount)
 
 	// Re-sync with different nodeCount (simulating nodeCount update)
-	hc.Spec.NodePools[0].HumioNodeSpec.NodeCount = ptr.To(int32(5))
+	hc.Spec.NodePools[0].HumioNodeConfig.NodeCount = ptr.To(int32(5))
 	err = r.ensureNodePoolResources(ctx, hc, nil)
 	assert.NoError(t, err)
 
@@ -1231,7 +1231,7 @@ func TestHumioNodePoolStatusNoDesiredReplicas(t *testing.T) {
 			UID:       types.UID("test-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1297,7 +1297,7 @@ func TestShadowNodePoolPodListFailure(t *testing.T) {
 			UID:       types.UID("test-cluster-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:1.0.0",
 			},
@@ -1446,7 +1446,7 @@ func TestForwardSyncAutoscaling(t *testing.T) {
 			shadow := &humiov1alpha1.HumioNodePool{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
 				Spec: humiov1alpha1.HumioNodePoolSpec{
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Autoscaling: tt.shadowAutoscaling,
 					},
 				},
@@ -1591,7 +1591,7 @@ func TestReverseSyncWithClamping(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
 				Spec: humiov1alpha1.HumioNodePoolSpec{
 					NodeCount: tt.shadowNodeCount,
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Autoscaling: tt.autoscaling,
 					},
 				},
@@ -1636,7 +1636,7 @@ func TestReverseSyncNodeCount_PoolNotFound(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
 		Spec: humiov1alpha1.HumioNodePoolSpec{
 			NodeCount: 7,
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(3)), MaxReplicas: 10},
 			},
 		},
@@ -1713,7 +1713,7 @@ func TestStalenessTracking_ResetOnSuccess(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster-test-pool", Namespace: "default"},
 		Spec: humiov1alpha1.HumioNodePoolSpec{
 			NodeCount: 5,
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
 			},
 		},
@@ -1754,7 +1754,7 @@ func TestStalenessTracking_UsesCorrectShadowName(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster-workers", Namespace: "default"},
 		Spec: humiov1alpha1.HumioNodePoolSpec{
 			NodeCount: 5,
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{MinReplicas: ptr.To(int32(2)), MaxReplicas: 10},
 			},
 		},
@@ -1800,7 +1800,7 @@ func TestEnsureShadowNodePool_PreservesHPANodeCount(t *testing.T) {
 			UID:       types.UID("test-cluster-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: nil, // HPA-managed
 				Image:     "humio/humio:1.0.0",
 			},
@@ -1831,7 +1831,7 @@ func TestEnsureShadowNodePool_PreservesHPANodeCount(t *testing.T) {
 			Name:        "main",
 			ClusterName: "test-cluster",
 			NodeCount:   7, // HPA-set value
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: nil,
 				Image:     "humio/humio:1.0.0",
 			},
@@ -1851,7 +1851,7 @@ func TestEnsureShadowNodePool_PreservesHPANodeCount(t *testing.T) {
 
 	// Run ensureShadowNodePool
 	// This should NOT overwrite nodeCount=7 since parent has nil
-	err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeSpec)
+	err := r.ensureShadowNodePool(ctx, hc, mainNodePoolName, hc.Spec.HumioNodeConfig)
 	assert.NoError(t, err)
 
 	// Verify shadow still has nodeCount=7
@@ -1868,7 +1868,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 
 	ctx := context.Background()
 
-	// Create HumioCluster with a node pool that has nil NodeCount in HumioNodeSpec (HPA-managed mode)
+	// Create HumioCluster with a node pool that has nil NodeCount in HumioNodeConfig (HPA-managed mode)
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test-cluster",
@@ -1876,7 +1876,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 			UID:       types.UID("test-cluster-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 			},
 			OperatorFeatureFlags: humiov1alpha1.HumioOperatorFeatureFlags{
@@ -1885,7 +1885,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "hpa-managed",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: nil, // HPA-managed mode
 						Autoscaling: &humiov1alpha1.AutoscalingSpec{
 							MinReplicas: ptr.To(int32(2)),
@@ -1932,7 +1932,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 					"humio.com/node-pool":          "test-cluster",
 				},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 			},
 		},
@@ -1965,7 +1965,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 					"humio.com/node-pool":          "test-cluster-hpa-managed",
 				},
 			},
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: nil,
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{
 					MinReplicas: ptr.To(int32(2)),
@@ -2000,7 +2000,7 @@ func TestForwardSyncNodeCount_NilNodeCountPreservesShadowForNodePool(t *testing.
 
 	// CRITICAL: When parent NodeCount is nil, shadow should preserve HPA-set value (8)
 	assert.Equal(t, int32(8), updatedShadow.Spec.NodeCount,
-		"shadow nodeCount must NOT be overwritten when parent HumioNodeSpec.NodeCount is nil (HPA-managed mode)")
+		"shadow nodeCount must NOT be overwritten when parent HumioNodeConfig.NodeCount is nil (HPA-managed mode)")
 }
 
 func TestShadowNodePool_MainPoolNilNodeCountCreatesHPAManagedShadow(t *testing.T) {
@@ -2018,7 +2018,7 @@ func TestShadowNodePool_MainPoolNilNodeCountCreatesHPAManagedShadow(t *testing.T
 			UID:       types.UID("test-cluster-hpa-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: nil, // HPA-managed
 				Image:     "humio/humio:1.0.0",
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{
@@ -2070,7 +2070,7 @@ func TestReverseSyncNodeCount_SkipsClampingWhenAutoscalingNil(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-pool", Namespace: "default"},
 		Spec: humiov1alpha1.HumioNodePoolSpec{
 			NodeCount: 5,
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: nil, // No autoscaling configured
 			},
 		},
@@ -2216,7 +2216,7 @@ func TestShadowNodePoolCreateAlreadyExistsRace(t *testing.T) {
 			UID:       types.UID("test-cluster-uid"),
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:latest",
 			},
@@ -2248,7 +2248,7 @@ func TestShadowNodePoolCreateAlreadyExistsRace(t *testing.T) {
 			Name:        "main",
 			ClusterName: "test-cluster",
 			NodeCount:   3,
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)),
 				Image:     "humio/humio:latest",
 			},

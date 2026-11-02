@@ -6715,6 +6715,8 @@ type GetClusterClusterNodesClusterNode struct {
 	// A flag indicating whether the node is considered up or down by the cluster coordinated. This is based on the `lastHeartbeat` field.
 	// Stability: Long-term
 	IsAvailable bool `json:"isAvailable"`
+	// Stability: Short-term
+	ConsideredAliveUntil *time.Time `json:"consideredAliveUntil"`
 }
 
 // GetId returns GetClusterClusterNodesClusterNode.Id, and is useful for accessing the field via an interface.
@@ -6728,6 +6730,11 @@ func (v *GetClusterClusterNodesClusterNode) GetUri() string { return v.Uri }
 
 // GetIsAvailable returns GetClusterClusterNodesClusterNode.IsAvailable, and is useful for accessing the field via an interface.
 func (v *GetClusterClusterNodesClusterNode) GetIsAvailable() bool { return v.IsAvailable }
+
+// GetConsideredAliveUntil returns GetClusterClusterNodesClusterNode.ConsideredAliveUntil, and is useful for accessing the field via an interface.
+func (v *GetClusterClusterNodesClusterNode) GetConsideredAliveUntil() *time.Time {
+	return v.ConsideredAliveUntil
+}
 
 // GetClusterResponse is returned by GetCluster on success.
 type GetClusterResponse struct {
@@ -29652,6 +29659,7 @@ query GetCluster {
 			zone
 			uri
 			isAvailable
+			consideredAliveUntil
 		}
 	}
 }

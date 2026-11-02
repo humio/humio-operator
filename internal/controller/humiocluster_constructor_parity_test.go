@@ -39,7 +39,7 @@ func TestNodeManagerConstructorsDNSFieldParity(t *testing.T) {
 			Namespace: "default",
 		},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image:     "humio/humio:1.0.0",
 				DNSPolicy: dnsPolicy,
 				DNSConfig: dnsConfig,
@@ -49,7 +49,7 @@ func TestNodeManagerConstructorsDNSFieldParity(t *testing.T) {
 
 	hnp := &humiov1alpha1.HumioNodePoolSpec{
 		Name: "test-pool",
-		HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			Image:     "humio/humio:1.0.0",
 			DNSPolicy: dnsPolicy,
 			DNSConfig: dnsConfig,
@@ -59,14 +59,14 @@ func TestNodeManagerConstructorsDNSFieldParity(t *testing.T) {
 	managerFromCluster := NewHumioNodeManagerFromHumioCluster(hc)
 	managerFromPool := NewHumioNodeManagerFromHumioNodePool(hc, hnp)
 
-	assert.Equal(t, dnsPolicy, managerFromCluster.humioNodeSpec.DNSPolicy, "NewHumioNodeManagerFromHumioCluster DNSPolicy")
-	assert.Equal(t, dnsPolicy, managerFromPool.humioNodeSpec.DNSPolicy, "NewHumioNodeManagerFromHumioNodePool DNSPolicy")
+	assert.Equal(t, dnsPolicy, managerFromCluster.humioNodeConfig.DNSPolicy, "NewHumioNodeManagerFromHumioCluster DNSPolicy")
+	assert.Equal(t, dnsPolicy, managerFromPool.humioNodeConfig.DNSPolicy, "NewHumioNodeManagerFromHumioNodePool DNSPolicy")
 
-	assert.NotNil(t, managerFromCluster.humioNodeSpec.DNSConfig, "NewHumioNodeManagerFromHumioCluster DNSConfig")
-	assert.Equal(t, []string{"8.8.8.8"}, managerFromCluster.humioNodeSpec.DNSConfig.Nameservers, "cluster DNSConfig.Nameservers")
+	assert.NotNil(t, managerFromCluster.humioNodeConfig.DNSConfig, "NewHumioNodeManagerFromHumioCluster DNSConfig")
+	assert.Equal(t, []string{"8.8.8.8"}, managerFromCluster.humioNodeConfig.DNSConfig.Nameservers, "cluster DNSConfig.Nameservers")
 
-	assert.NotNil(t, managerFromPool.humioNodeSpec.DNSConfig, "NewHumioNodeManagerFromHumioNodePool DNSConfig")
-	assert.Equal(t, []string{"8.8.8.8"}, managerFromPool.humioNodeSpec.DNSConfig.Nameservers, "pool DNSConfig.Nameservers")
+	assert.NotNil(t, managerFromPool.humioNodeConfig.DNSConfig, "NewHumioNodeManagerFromHumioNodePool DNSConfig")
+	assert.Equal(t, []string{"8.8.8.8"}, managerFromPool.humioNodeConfig.DNSConfig.Nameservers, "pool DNSConfig.Nameservers")
 
-	assert.Equal(t, managerFromCluster.humioNodeSpec.DNSPolicy, managerFromPool.humioNodeSpec.DNSPolicy, "DNSPolicy parity between constructors")
+	assert.Equal(t, managerFromCluster.humioNodeConfig.DNSPolicy, managerFromPool.humioNodeConfig.DNSPolicy, "DNSPolicy parity between constructors")
 }

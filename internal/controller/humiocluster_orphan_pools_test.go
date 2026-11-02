@@ -16,7 +16,7 @@ func TestBuildEphemeralDescriptor_NamedPool(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -40,7 +40,7 @@ func TestBuildEphemeralDescriptor_MainPool(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -60,7 +60,7 @@ func TestBuildEphemeralDescriptor_ValidationFailure(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: ""},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -77,7 +77,7 @@ func TestBuildEphemeralDescriptor_EmptyImageUsesDefault(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "",
 			},
 		},
@@ -93,7 +93,7 @@ func TestBuildEphemeralDescriptor_MalformedPoolName(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 		},
@@ -163,7 +163,7 @@ func TestDetectOrphanedPools_MainPoolExpected(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				NodeCount: ptr.To(int32(3)), // main pool
 			},
 		},
@@ -181,7 +181,7 @@ func TestDetectOrphanedPools_MainPoolWithAutoscaling(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Autoscaling: &humiov1alpha1.AutoscalingSpec{
 					MinReplicas: ptr.To(int32(3)),
 					MaxReplicas: int32(10),
@@ -298,11 +298,11 @@ func TestScaleToZero_EphemeralDescriptorTriggersEviction(t *testing.T) {
 	hc := &humiov1alpha1.HumioCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "default"},
 		Spec: humiov1alpha1.HumioClusterSpec{
-			HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+			HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 				Image: "humio/humio:latest",
 			},
 			NodePools: []humiov1alpha1.HumioNodePoolSpec{
-				{Name: "pool-a", HumioNodeSpec: humiov1alpha1.HumioNodeSpec{NodeCount: ptr.To(int32(3))}},
+				{Name: "pool-a", HumioNodeConfig: humiov1alpha1.HumioNodeConfig{NodeCount: ptr.To(int32(3))}},
 			},
 		},
 	}

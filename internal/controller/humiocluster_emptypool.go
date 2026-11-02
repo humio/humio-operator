@@ -42,13 +42,25 @@ func (r *HumioClusterReconciler) ensureEmptyNodePoolHasNoPods(ctx context.Contex
 	// Only act on explicit nodeCount=0 in the spec. We must NOT use GetNodeCount() here because
 	// it resolves through a precedence chain (spec → status → autoscaling.minReplicas → default)
 	// and an autoscaling pool can transiently resolve to 0 during HPA startup or status loss.
-	if hnp.humioNodeSpec.NodeCount == nil || *hnp.humioNodeSpec.NodeCount != 0 {
+	if hnp.humioNodeConfig.NodeCount == nil || *hnp.humioNodeConfig.NodeCount != 0 {
 		return reconcile.Result{}, nil
 	}
 	// When the downscaling feature is enabled, processDownscaling handles scale-to-zero with
 	// proper data eviction via the LogScale API. This fallback must not compete — it deletes
 	// pods without eviction, so running both would remove 2 pods per reconcile instead of 1.
 	if hnp.IsDownscalingFeatureEnabled() {
+		return reconcile.Result{}, nil
+	}
+
+	// Empty the HumioNodes first. While the pool holds any, live or terminating, delete no legacy pod:
+	// a pod deleted here gets no drain. The surplus loop removes the HumioNodes, and the last one
+	// going away wakes this reconcile.
+	humioNodes, err := kubernetes.ListHumioNodes(ctx, r, hnp.GetNamespace(),
+		kubernetes.LabelsForHumioNode(hnp.GetClusterName(), hnp.GetNodePoolName()))
+	if err != nil {
+		return reconcile.Result{}, r.logErrorAndReturn(err, "failed to list HumioNodes")
+	}
+	if len(humioNodes) > 0 {
 		return reconcile.Result{}, nil
 	}
 
@@ -59,6 +71,11 @@ func (r *HumioClusterReconciler) ensureEmptyNodePoolHasNoPods(ctx context.Contex
 
 	deletable := make([]corev1.Pod, 0, len(pods))
 	for idx := range pods {
+		// Skip a pod a HumioNode owns. Its CR removes it. If this loop deleted it, the HumioNode
+		// would build it again, and the delete and rebuild would repeat while the CR exists.
+		if podIsOwnedByHumioNode(&pods[idx]) {
+			continue
+		}
 		if pods[idx].DeletionTimestamp != nil {
 			continue
 		}

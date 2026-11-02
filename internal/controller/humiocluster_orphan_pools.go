@@ -19,7 +19,7 @@ import (
 // detectOrphanedPools identifies node pool labels present in pods that are not defined in the HumioCluster spec.
 // Returns a deduplicated slice of orphaned pool label values.
 // NOT goroutine-safe — caller MUST serialize invocations.
-func detectOrphanedPools(hc *humiov1alpha1.HumioCluster, pods []corev1.Pod) []string {
+func detectOrphanedPools(hc *humiov1alpha1.HumioCluster, pods []corev1.Pod, humioNodes ...humiov1alpha1.HumioNode) []string {
 	// Build set of expected pool names
 	expectedPools := make(map[string]bool)
 
@@ -38,6 +38,14 @@ func detectOrphanedPools(hc *humiov1alpha1.HumioCluster, pods []corev1.Pod) []st
 	foundPools := make(map[string]bool)
 	for _, pod := range pods {
 		if poolLabel, ok := pod.Labels[kubernetes.NodePoolLabelName]; ok && poolLabel != "" {
+			foundPools[poolLabel] = true
+		}
+	}
+	// A removed pool can hold HumioNodes and no pods, for example while a HumioNode replaces its pod.
+	// Find it from those too. Otherwise its HumioNodes stay for ever, and poolsReadyForCleanup
+	// removes the pool's resources while they remain.
+	for idx := range humioNodes {
+		if poolLabel := humioNodes[idx].Labels[kubernetes.NodePoolLabelName]; poolLabel != "" {
 			foundPools[poolLabel] = true
 		}
 	}
@@ -72,13 +80,13 @@ func buildEphemeralDescriptor(hc *humiov1alpha1.HumioCluster, orphanedPoolName s
 		namespace:                hc.Namespace,
 		clusterName:              clusterName,
 		nodePoolName:             rawNodePoolName,
-		humioNodeSpec:            hc.Spec.HumioNodeSpec,
+		humioNodeConfig:          hc.Spec.HumioNodeConfig,
 		enableDownscalingFeature: true,
 	}
 
 	// Override nodeCount to 0 for ephemeral descriptor
-	descriptor.humioNodeSpec.NodeCount = new(int32)
-	*descriptor.humioNodeSpec.NodeCount = 0
+	descriptor.humioNodeConfig.NodeCount = new(int32)
+	*descriptor.humioNodeConfig.NodeCount = 0
 
 	// Validate all required methods return non-zero values
 	if err := validateEphemeralDescriptor(descriptor); err != nil {

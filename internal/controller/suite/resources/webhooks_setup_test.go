@@ -88,6 +88,7 @@ var _ = Describe("Webhook Setup", Ordered, Label("envtest", "dummy", "real"), fu
 			// Now safely assert on the ValidatingWebhookConfiguration properties
 			Expect(k8sVWC.Name).Should(Equal(expectedName))
 			gvks := controller.GVKs
+			// One validating webhook per GVK, and nothing else.
 			Expect(k8sVWC.Webhooks).Should(HaveLen(len(gvks)))
 		})
 		It("Some Humio CRDs should be updated to contain a conversion webhook", func() {

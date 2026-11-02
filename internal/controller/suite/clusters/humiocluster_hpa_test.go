@@ -94,9 +94,9 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate := constructBasicMultiNodePoolHumioCluster(key, 2)
 			toCreate.Spec.OperatorFeatureFlags.EnableIndependentHumioNodePools = true
 			toCreate.Spec.NodePools[0].Name = "cleanup-pool-1"
-			toCreate.Spec.NodePools[0].HumioNodeSpec.NodeCount = helpers.Int32Ptr(1)
+			toCreate.Spec.NodePools[0].HumioNodeConfig.NodeCount = helpers.Int32Ptr(1)
 			toCreate.Spec.NodePools[1].Name = "cleanup-pool-2"
-			toCreate.Spec.NodePools[1].HumioNodeSpec.NodeCount = helpers.Int32Ptr(1)
+			toCreate.Spec.NodePools[1].HumioNodeConfig.NodeCount = helpers.Int32Ptr(1)
 
 			suite.UsingClusterBy(key.Name, "Creating HumioCluster with multiple node pools")
 			Expect(k8sClient.Create(ctx, toCreate)).Should(Succeed())
@@ -164,7 +164,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate := constructBasicMultiNodePoolHumioCluster(key, 1)
 			toCreate.Spec.OperatorFeatureFlags.EnableIndependentHumioNodePools = true
 			toCreate.Spec.NodePools[0].Name = "feature-test-pool"
-			toCreate.Spec.NodePools[0].HumioNodeSpec.NodeCount = helpers.Int32Ptr(2)
+			toCreate.Spec.NodePools[0].HumioNodeConfig.NodeCount = helpers.Int32Ptr(2)
 
 			suite.UsingClusterBy(key.Name, "Creating HumioCluster with independent node pools enabled")
 			Expect(k8sClient.Create(ctx, toCreate)).Should(Succeed())
@@ -217,7 +217,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ownership-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: helpers.Int32Ptr(1),
 						Autoscaling: &humiov1alpha1.AutoscalingSpec{
 							MinReplicas: helpers.Int32Ptr(1),
@@ -290,7 +290,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 				Spec: humiov1alpha1.HumioNodePoolSpec{
 					ClusterName: key.Name,
 					Name:        "ingest",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: helpers.Int32Ptr(2),
 					},
 				},
@@ -303,7 +303,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "ingest",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						NodeCount: helpers.Int32Ptr(2),
 					},
 				},
@@ -482,7 +482,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "upscale-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "NODE_ROLES", Value: "ingestonly"},
 						},
@@ -560,7 +560,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "downscale-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "NODE_ROLES", Value: "ingestonly"},
 						},
@@ -665,7 +665,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "version-test-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Image: "humio/humio-core:1.159.1",
 						EnvironmentVariables: []corev1.EnvVar{
 							{Name: "NODE_ROLES", Value: "ingestonly"},
@@ -713,7 +713,7 @@ var _ = Describe("HumioCluster Shadow Node Pool Controller", func() {
 			toCreate.Spec.NodePools = []humiov1alpha1.HumioNodePoolSpec{
 				{
 					Name: "status-sync-pool",
-					HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+					HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 						Autoscaling: &humiov1alpha1.AutoscalingSpec{
 							MinReplicas: helpers.Int32Ptr(1),
 							MaxReplicas: 3,

@@ -154,7 +154,7 @@ var _ = Describe("HumioCluster Owns HumioNodePool with GenerationChangedPredicat
 				Namespace: ownsNodePoolTestNamespace,
 			},
 			Spec: humiov1alpha1.HumioClusterSpec{
-				HumioNodeSpec: humiov1alpha1.HumioNodeSpec{
+				HumioNodeConfig: humiov1alpha1.HumioNodeConfig{
 					Image: "humio/humio-core:1.200.0",
 				},
 			},

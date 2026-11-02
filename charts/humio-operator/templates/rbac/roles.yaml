@@ -34,6 +34,12 @@ rules:
       - update
       - watch
   - apiGroups:
+      - ""
+    resources:
+      - pods/status
+    verbs:
+      - patch
+  - apiGroups:
       - apps
     resources:
       - replicasets
@@ -71,6 +77,9 @@ rules:
       - humioclusters
       - humioclusters/finalizers
       - humioclusters/status
+      - humionodes
+      - humionodes/finalizers
+      - humionodes/status
       - humiobootstraptokens
       - humiobootstraptokens/finalizers
       - humiobootstraptokens/status

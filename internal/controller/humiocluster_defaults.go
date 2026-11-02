@@ -83,7 +83,7 @@ type HumioNodePool struct {
 	esHostname                string
 	hostnameSource            humiov1alpha1.HumioHostnameSource
 	esHostnameSource          humiov1alpha1.HumioESHostnameSource
-	humioNodeSpec             humiov1alpha1.HumioNodeSpec
+	humioNodeConfig           humiov1alpha1.HumioNodeConfig
 	tls                       *humiov1alpha1.HumioClusterTLSSpec
 	idpCertificateSecretName  string
 	viewGroupPermissions      string // Deprecated: Replaced by rolePermissions
@@ -139,7 +139,7 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 		hostnameSource:      hc.Spec.HostnameSource,
 		esHostnameSource:    hc.Spec.ESHostnameSource,
 		podDisruptionBudget: hc.Spec.PodDisruptionBudget,
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			Image:       hc.Spec.Image,
 			NodeCount:   hc.Spec.NodeCount,
 			Autoscaling: hc.Spec.Autoscaling,
@@ -182,6 +182,11 @@ func NewHumioNodeManagerFromHumioCluster(hc *humiov1alpha1.HumioCluster) *HumioN
 			InitServiceAccountName:                      hc.Spec.InitServiceAccountName,
 			PodLabels:                                   hc.Spec.PodLabels,
 			UpdateStrategy:                              hc.Spec.UpdateStrategy,
+			EvictionStrategy:                            hc.Spec.EvictionStrategy,
+			DrainTimeoutSeconds:                         hc.Spec.DrainTimeoutSeconds,
+			JoinStrategy:                                hc.Spec.JoinStrategy,
+			JoinTimeoutSeconds:                          hc.Spec.JoinTimeoutSeconds,
+			JoinBatchSize:                               hc.Spec.JoinBatchSize,
 			PriorityClassName:                           hc.Spec.PriorityClassName,
 			NodePoolFeatures:                            hc.Spec.NodePoolFeatures,
 			DependencyCheck:                             hc.Spec.DependencyCheck,
@@ -239,9 +244,9 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 		hostnameSource:      hc.Spec.HostnameSource,
 		esHostnameSource:    hc.Spec.ESHostnameSource,
 		podDisruptionBudget: hc.Spec.PodDisruptionBudget,
-		humioNodeSpec: humiov1alpha1.HumioNodeSpec{
+		humioNodeConfig: humiov1alpha1.HumioNodeConfig{
 			Image:       nodePoolImage(hnp.Image, hc.Spec.Image),
-			NodeCount:   hnp.HumioNodeSpec.NodeCount,
+			NodeCount:   hnp.HumioNodeConfig.NodeCount,
 			Autoscaling: hnp.Autoscaling,
 			DataVolumePersistentVolumeClaimSpecTemplate: hnp.DataVolumePersistentVolumeClaimSpecTemplate,
 			DataVolumeSource:               hnp.DataVolumeSource,
@@ -281,14 +286,21 @@ func NewHumioNodeManagerFromHumioNodePool(hc *humiov1alpha1.HumioCluster, hnp *h
 			InitServiceAccountName:         hnp.InitServiceAccountName,
 			PodLabels:                      hnp.PodLabels,
 			UpdateStrategy:                 hnp.UpdateStrategy,
-			PriorityClassName:              hnp.PriorityClassName,
-			NodePoolFeatures:               hnp.NodePoolFeatures,
-			DependencyCheck:                hnp.DependencyCheck,
-			PodDisruptionBudget:            hnp.PodDisruptionBudget,
-			ContainerLifecycle:             hnp.ContainerLifecycle,
-			WorkloadTypes:                  hnp.WorkloadTypes,
-			EnableNodePoolService:          hnp.EnableNodePoolService,
-			ExpireAfter:                    expireAfterOrClusterDefault(hnp.ExpireAfter, hc.Spec.ExpireAfter),
+			// Read from the pool, not from hc.Spec. A pool inherits no top-level values, so a pool that
+			// sets neither field gets the CRD default.
+			EvictionStrategy:      hnp.EvictionStrategy,
+			DrainTimeoutSeconds:   hnp.DrainTimeoutSeconds,
+			JoinStrategy:          hnp.JoinStrategy,
+			JoinTimeoutSeconds:    hnp.JoinTimeoutSeconds,
+			JoinBatchSize:         hnp.JoinBatchSize,
+			PriorityClassName:     hnp.PriorityClassName,
+			NodePoolFeatures:      hnp.NodePoolFeatures,
+			DependencyCheck:       hnp.DependencyCheck,
+			PodDisruptionBudget:   hnp.PodDisruptionBudget,
+			ContainerLifecycle:    hnp.ContainerLifecycle,
+			WorkloadTypes:         hnp.WorkloadTypes,
+			EnableNodePoolService: hnp.EnableNodePoolService,
+			ExpireAfter:           expireAfterOrClusterDefault(hnp.ExpireAfter, hc.Spec.ExpireAfter),
 		},
 		tls:                       hc.Spec.TLS,
 		idpCertificateSecretName:  hc.Spec.IdpCertificateSecretName,
@@ -336,12 +348,12 @@ func (hnp *HumioNodePool) GetHostname() string {
 }
 
 func (hnp *HumioNodePool) SetImage(image string) {
-	hnp.humioNodeSpec.Image = image
+	hnp.humioNodeConfig.Image = image
 }
 
 func (hnp *HumioNodePool) GetImage() string {
-	if hnp.humioNodeSpec.Image != "" {
-		return hnp.humioNodeSpec.Image
+	if hnp.humioNodeConfig.Image != "" {
+		return hnp.humioNodeConfig.Image
 	}
 
 	if defaultImageFromEnvVar := helpers.GetDefaultHumioCoreImageFromEnvVar(); defaultImageFromEnvVar != "" {
@@ -367,12 +379,12 @@ func (hnp *HumioNodePool) GetImage() string {
 }
 
 func (hnp *HumioNodePool) GetImageSource() *humiov1alpha1.HumioImageSource {
-	return hnp.humioNodeSpec.ImageSource
+	return hnp.humioNodeConfig.ImageSource
 }
 
 func (hnp *HumioNodePool) GetHelperImage() string {
-	if hnp.humioNodeSpec.HelperImage != "" {
-		return hnp.humioNodeSpec.HelperImage
+	if hnp.humioNodeConfig.HelperImage != "" {
+		return hnp.humioNodeConfig.HelperImage
 	}
 
 	if defaultHelperImageFromEnvVar := helpers.GetDefaultHumioHelperImageFromEnvVar(); defaultHelperImageFromEnvVar != "" {
@@ -397,15 +409,15 @@ func (hnp *HumioNodePool) GetHelperImage() string {
 }
 
 func (hnp *HumioNodePool) GetImagePullSecrets() []corev1.LocalObjectReference {
-	return hnp.humioNodeSpec.ImagePullSecrets
+	return hnp.humioNodeConfig.ImagePullSecrets
 }
 
 func (hnp *HumioNodePool) GetImagePullPolicy() corev1.PullPolicy {
-	return hnp.humioNodeSpec.ImagePullPolicy
+	return hnp.humioNodeConfig.ImagePullPolicy
 }
 
 func (hnp *HumioNodePool) GetEnvironmentVariablesSource() []corev1.EnvFromSource {
-	return hnp.humioNodeSpec.EnvironmentVariablesSource
+	return hnp.humioNodeConfig.EnvironmentVariablesSource
 }
 
 // IsDownscalingFeatureEnabled Checks if the LogScale version is >= v1.173.0 in order to use the reliable downscaling feature.
@@ -418,9 +430,54 @@ func (hnp *HumioNodePool) IsDownscalingFeatureEnabled() bool {
 	return hnp.enableDownscalingFeature
 }
 
+// GetEvictionStrategy returns the pool's eviction strategy.
+//
+// The fallback is Immediate, and the CRD default is Drain. Keep the difference. A pool built from a
+// spec that skipped admission asked for nothing, and it must not inherit a Drain that can wait for
+// ever.
+func (hnp *HumioNodePool) GetEvictionStrategy() string {
+	if hnp.humioNodeConfig.EvictionStrategy == "" {
+		return humiov1alpha1.HumioNodeEvictionStrategyImmediate
+	}
+	return hnp.humioNodeConfig.EvictionStrategy
+}
+
+// GetDrainTimeoutSeconds returns the bound on a DrainTimeout wait.
+//
+// It falls back for the same reason as GetEvictionStrategy. A value of zero or less means unset.
+func (hnp *HumioNodePool) GetDrainTimeoutSeconds() int32 {
+	if hnp.humioNodeConfig.DrainTimeoutSeconds <= 0 {
+		return humiov1alpha1.DefaultDrainTimeoutSeconds
+	}
+	return hnp.humioNodeConfig.DrainTimeoutSeconds
+}
+
+// GetJoinStrategy returns the pool's join strategy. An unset value is PodReady, the CRD default.
+func (hnp *HumioNodePool) GetJoinStrategy() string {
+	if hnp.humioNodeConfig.JoinStrategy == "" {
+		return humiov1alpha1.HumioNodeJoinStrategyPodReady
+	}
+	return hnp.humioNodeConfig.JoinStrategy
+}
+
+// GetJoinTimeoutSeconds returns the wait of a Timeout join. The API server refuses Timeout with no
+// time, so 0 comes only from a pool that skipped admission. It ends the wait at once.
+func (hnp *HumioNodePool) GetJoinTimeoutSeconds() int32 {
+	return max(hnp.humioNodeConfig.JoinTimeoutSeconds, 0)
+}
+
+// GetJoinBatchSize returns how many new nodes of the pool may join at one time. An unset value gives
+// the CRD default.
+func (hnp *HumioNodePool) GetJoinBatchSize() int32 {
+	if hnp.humioNodeConfig.JoinBatchSize <= 0 {
+		return humiov1alpha1.DefaultJoinBatchSize
+	}
+	return hnp.humioNodeConfig.JoinBatchSize
+}
+
 func (hnp *HumioNodePool) GetPodDisruptionBudget() *humiov1alpha1.HumioPodDisruptionBudgetSpec {
-	if hnp.humioNodeSpec.PodDisruptionBudget != nil {
-		return hnp.humioNodeSpec.PodDisruptionBudget
+	if hnp.humioNodeConfig.PodDisruptionBudget != nil {
+		return hnp.humioNodeConfig.PodDisruptionBudget
 	}
 	return hnp.podDisruptionBudget
 }
@@ -472,8 +529,8 @@ func (hnp HumioNodePool) GetBootstrapTokenName() string {
 }
 
 func (hnp *HumioNodePool) GetEnvironmentVariables() []corev1.EnvVar {
-	envVars := make([]corev1.EnvVar, len(hnp.humioNodeSpec.EnvironmentVariables))
-	copy(envVars, hnp.humioNodeSpec.EnvironmentVariables)
+	envVars := make([]corev1.EnvVar, len(hnp.humioNodeConfig.EnvironmentVariables))
+	copy(envVars, hnp.humioNodeConfig.EnvironmentVariables)
 
 	scheme := "https"
 	if !hnp.TLSEnabled() {
@@ -565,7 +622,7 @@ func (hnp *HumioNodePool) GetEnvironmentVariables() []corev1.EnvVar {
 }
 
 func (hnp *HumioNodePool) GetContainerSecurityContext() *corev1.SecurityContext {
-	if hnp.humioNodeSpec.ContainerSecurityContext == nil {
+	if hnp.humioNodeConfig.ContainerSecurityContext == nil {
 		return &corev1.SecurityContext{
 			AllowPrivilegeEscalation: helpers.BoolPtr(false),
 			Privileged:               helpers.BoolPtr(false),
@@ -582,7 +639,7 @@ func (hnp *HumioNodePool) GetContainerSecurityContext() *corev1.SecurityContext 
 			},
 		}
 	}
-	return hnp.humioNodeSpec.ContainerSecurityContext
+	return hnp.humioNodeConfig.ContainerSecurityContext
 }
 
 func (hnp *HumioNodePool) GetNodePoolLabels() map[string]string {
@@ -593,7 +650,7 @@ func (hnp *HumioNodePool) GetNodePoolLabels() map[string]string {
 
 func (hnp *HumioNodePool) GetPodLabels() map[string]string {
 	labels := hnp.GetNodePoolLabels()
-	for k, v := range hnp.humioNodeSpec.PodLabels {
+	for k, v := range hnp.humioNodeConfig.PodLabels {
 		if _, ok := labels[k]; !ok {
 			labels[k] = v
 		}
@@ -622,8 +679,8 @@ func (hnp *HumioNodePool) GetPodLabels() map[string]string {
 //	all / "" / unset → ["digest", "ingest"]
 //	httponly / ingestonly / lightweightingestonly → ["ingest"]
 func (hnp *HumioNodePool) GetWorkloadTypes() []string {
-	if hnp.humioNodeSpec.WorkloadTypes != nil {
-		return *hnp.humioNodeSpec.WorkloadTypes
+	if hnp.humioNodeConfig.WorkloadTypes != nil {
+		return *hnp.humioNodeConfig.WorkloadTypes
 	}
 	nodeRoles := EnvVarValue(hnp.GetEnvironmentVariables(), EnvVarNodeRoles)
 	switch nodeRoles {
@@ -645,7 +702,7 @@ func (hnp *HumioNodePool) GetLabelsForSecret(secretName string) map[string]strin
 }
 
 func (hnp *HumioNodePool) GetNodeCount() int {
-	return int(resolveEffectiveNodeCount(hnp.humioNodeSpec.NodeCount, hnp.statusDesiredReplicas, hnp.humioNodeSpec.Autoscaling))
+	return int(resolveEffectiveNodeCount(hnp.humioNodeConfig.NodeCount, hnp.statusDesiredReplicas, hnp.humioNodeConfig.Autoscaling))
 }
 
 func (hnp *HumioNodePool) GetDataVolumePersistentVolumeClaimSpecTemplate(pvcName string) corev1.VolumeSource {
@@ -660,26 +717,26 @@ func (hnp *HumioNodePool) GetDataVolumePersistentVolumeClaimSpecTemplate(pvcName
 }
 
 func (hnp *HumioNodePool) GetDataVolumePersistentVolumeClaimSpecTemplateRAW() corev1.PersistentVolumeClaimSpec {
-	return hnp.humioNodeSpec.DataVolumePersistentVolumeClaimSpecTemplate
+	return hnp.humioNodeConfig.DataVolumePersistentVolumeClaimSpecTemplate
 }
 
 func (hnp *HumioNodePool) DataVolumePersistentVolumeClaimSpecTemplateIsSetByUser() bool {
-	return !reflect.DeepEqual(hnp.humioNodeSpec.DataVolumePersistentVolumeClaimSpecTemplate, corev1.PersistentVolumeClaimSpec{})
+	return !reflect.DeepEqual(hnp.humioNodeConfig.DataVolumePersistentVolumeClaimSpecTemplate, corev1.PersistentVolumeClaimSpec{})
 }
 
 func (hnp *HumioNodePool) GetDataVolumePersistentVolumeClaimPolicy() humiov1alpha1.HumioPersistentVolumeClaimPolicy {
 	if hnp.PVCsEnabled() {
-		return hnp.humioNodeSpec.DataVolumePersistentVolumeClaimPolicy
+		return hnp.humioNodeConfig.DataVolumePersistentVolumeClaimPolicy
 	}
 	return humiov1alpha1.HumioPersistentVolumeClaimPolicy{}
 }
 
 func (hnp *HumioNodePool) GetDataVolumeSource() corev1.VolumeSource {
-	return hnp.humioNodeSpec.DataVolumeSource
+	return hnp.humioNodeConfig.DataVolumeSource
 }
 
 func (hnp *HumioNodePool) GetPodAnnotations() map[string]string {
-	return hnp.humioNodeSpec.PodAnnotations
+	return hnp.humioNodeConfig.PodAnnotations
 }
 
 func (hnp HumioNodePool) GetInitServiceAccountSecretName() string {
@@ -687,14 +744,14 @@ func (hnp HumioNodePool) GetInitServiceAccountSecretName() string {
 }
 
 func (hnp *HumioNodePool) GetInitServiceAccountName() string {
-	if hnp.humioNodeSpec.InitServiceAccountName != "" {
-		return hnp.humioNodeSpec.InitServiceAccountName
+	if hnp.humioNodeConfig.InitServiceAccountName != "" {
+		return hnp.humioNodeConfig.InitServiceAccountName
 	}
 	return fmt.Sprintf("%s-%s", hnp.GetNodePoolName(), initServiceAccountNameSuffix)
 }
 
 func (hnp *HumioNodePool) InitServiceAccountIsSetByUser() bool {
-	return hnp.humioNodeSpec.InitServiceAccountName != ""
+	return hnp.humioNodeConfig.InitServiceAccountName != ""
 }
 
 func (hnp *HumioNodePool) GetInitClusterRoleName() string {
@@ -706,33 +763,33 @@ func (hnp *HumioNodePool) GetInitClusterRoleBindingName() string {
 }
 
 func (hnp *HumioNodePool) GetShareProcessNamespace() *bool {
-	if hnp.humioNodeSpec.ShareProcessNamespace == nil {
+	if hnp.humioNodeConfig.ShareProcessNamespace == nil {
 		return helpers.BoolPtr(false)
 	}
-	return hnp.humioNodeSpec.ShareProcessNamespace
+	return hnp.humioNodeConfig.ShareProcessNamespace
 }
 
 func (hnp *HumioNodePool) HumioServiceAccountIsSetByUser() bool {
-	return hnp.humioNodeSpec.HumioServiceAccountName != ""
+	return hnp.humioNodeConfig.HumioServiceAccountName != ""
 }
 
 func (hnp *HumioNodePool) GetHumioServiceAccountName() string {
-	if hnp.humioNodeSpec.HumioServiceAccountName != "" {
-		return hnp.humioNodeSpec.HumioServiceAccountName
+	if hnp.humioNodeConfig.HumioServiceAccountName != "" {
+		return hnp.humioNodeConfig.HumioServiceAccountName
 	}
 	return fmt.Sprintf("%s-%s", hnp.GetNodePoolName(), HumioServiceAccountNameSuffix)
 }
 
 func (hnp *HumioNodePool) GetHumioServiceAccountAnnotations() map[string]string {
-	return hnp.humioNodeSpec.HumioServiceAccountAnnotations
+	return hnp.humioNodeConfig.HumioServiceAccountAnnotations
 }
 
 func (hnp *HumioNodePool) GetContainerReadinessProbe() *corev1.Probe {
-	if hnp.humioNodeSpec.ContainerReadinessProbe != nil && (*hnp.humioNodeSpec.ContainerReadinessProbe == (corev1.Probe{})) {
+	if hnp.humioNodeConfig.ContainerReadinessProbe != nil && (*hnp.humioNodeConfig.ContainerReadinessProbe == (corev1.Probe{})) {
 		return nil
 	}
 
-	if hnp.humioNodeSpec.ContainerReadinessProbe == nil {
+	if hnp.humioNodeConfig.ContainerReadinessProbe == nil {
 		probe := &corev1.Probe{
 			ProbeHandler: corev1.ProbeHandler{
 				HTTPGet: &corev1.HTTPGetAction{
@@ -752,15 +809,15 @@ func (hnp *HumioNodePool) GetContainerReadinessProbe() *corev1.Probe {
 		}
 		return probe
 	}
-	return hnp.humioNodeSpec.ContainerReadinessProbe
+	return hnp.humioNodeConfig.ContainerReadinessProbe
 }
 
 func (hnp *HumioNodePool) GetContainerLivenessProbe() *corev1.Probe {
-	if hnp.humioNodeSpec.ContainerLivenessProbe != nil && (*hnp.humioNodeSpec.ContainerLivenessProbe == (corev1.Probe{})) {
+	if hnp.humioNodeConfig.ContainerLivenessProbe != nil && (*hnp.humioNodeConfig.ContainerLivenessProbe == (corev1.Probe{})) {
 		return nil
 	}
 
-	if hnp.humioNodeSpec.ContainerLivenessProbe == nil {
+	if hnp.humioNodeConfig.ContainerLivenessProbe == nil {
 		return &corev1.Probe{
 			ProbeHandler: corev1.ProbeHandler{
 				HTTPGet: &corev1.HTTPGetAction{
@@ -776,15 +833,15 @@ func (hnp *HumioNodePool) GetContainerLivenessProbe() *corev1.Probe {
 			FailureThreshold:    80,
 		}
 	}
-	return hnp.humioNodeSpec.ContainerLivenessProbe
+	return hnp.humioNodeConfig.ContainerLivenessProbe
 }
 
 func (hnp *HumioNodePool) GetContainerStartupProbe() *corev1.Probe {
-	if hnp.humioNodeSpec.ContainerStartupProbe != nil && (*hnp.humioNodeSpec.ContainerStartupProbe == (corev1.Probe{})) {
+	if hnp.humioNodeConfig.ContainerStartupProbe != nil && (*hnp.humioNodeConfig.ContainerStartupProbe == (corev1.Probe{})) {
 		return nil
 	}
 
-	if hnp.humioNodeSpec.ContainerStartupProbe == nil {
+	if hnp.humioNodeConfig.ContainerStartupProbe == nil {
 		return &corev1.Probe{
 			ProbeHandler: corev1.ProbeHandler{
 				HTTPGet: &corev1.HTTPGetAction{
@@ -799,11 +856,11 @@ func (hnp *HumioNodePool) GetContainerStartupProbe() *corev1.Probe {
 			FailureThreshold: 120,
 		}
 	}
-	return hnp.humioNodeSpec.ContainerStartupProbe
+	return hnp.humioNodeConfig.ContainerStartupProbe
 }
 
 func (hnp *HumioNodePool) GetPodSecurityContext() *corev1.PodSecurityContext {
-	if hnp.humioNodeSpec.PodSecurityContext == nil {
+	if hnp.humioNodeConfig.PodSecurityContext == nil {
 		return &corev1.PodSecurityContext{
 			RunAsUser:    helpers.Int64Ptr(65534),
 			RunAsNonRoot: helpers.BoolPtr(true),
@@ -811,11 +868,11 @@ func (hnp *HumioNodePool) GetPodSecurityContext() *corev1.PodSecurityContext {
 			FSGroup:      helpers.Int64Ptr(0), // TODO: We probably want to move away from this.
 		}
 	}
-	return hnp.humioNodeSpec.PodSecurityContext
+	return hnp.humioNodeConfig.PodSecurityContext
 }
 
 func (hnp *HumioNodePool) GetAffinity() *corev1.Affinity {
-	if hnp.humioNodeSpec.Affinity == (corev1.Affinity{}) {
+	if hnp.humioNodeConfig.Affinity == (corev1.Affinity{}) {
 		return &corev1.Affinity{
 			NodeAffinity: &corev1.NodeAffinity{
 				RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{
@@ -843,43 +900,43 @@ func (hnp *HumioNodePool) GetAffinity() *corev1.Affinity {
 			},
 		}
 	}
-	return &hnp.humioNodeSpec.Affinity
+	return &hnp.humioNodeConfig.Affinity
 }
 
 func (hnp *HumioNodePool) GetSidecarContainers() []corev1.Container {
-	return hnp.humioNodeSpec.SidecarContainers
+	return hnp.humioNodeConfig.SidecarContainers
 }
 
 func (hnp *HumioNodePool) GetExtraInitContainers() []corev1.Container {
-	return hnp.humioNodeSpec.ExtraInitContainers
+	return hnp.humioNodeConfig.ExtraInitContainers
 }
 
 func (hnp *HumioNodePool) GetTolerations() []corev1.Toleration {
-	return hnp.humioNodeSpec.Tolerations
+	return hnp.humioNodeConfig.Tolerations
 }
 
 // DNSPolicy returns the DNS policy for pods in this node pool.
 // Returns empty string when unset, delegating DNS policy to Kubernetes defaults.
 func (hnp *HumioNodePool) DNSPolicy() corev1.DNSPolicy {
-	return hnp.humioNodeSpec.DNSPolicy
+	return hnp.humioNodeConfig.DNSPolicy
 }
 
 // DNSConfig returns the custom DNS configuration for pods in this node pool.
 // Returns nil when unset.
 func (hnp *HumioNodePool) DNSConfig() *corev1.PodDNSConfig {
-	return hnp.humioNodeSpec.DNSConfig
+	return hnp.humioNodeConfig.DNSConfig
 }
 
 func (hnp *HumioNodePool) GetTopologySpreadConstraints() []corev1.TopologySpreadConstraint {
-	return hnp.humioNodeSpec.TopologySpreadConstraints
+	return hnp.humioNodeConfig.TopologySpreadConstraints
 }
 
 func (hnp *HumioNodePool) GetResources() corev1.ResourceRequirements {
-	return hnp.humioNodeSpec.Resources
+	return hnp.humioNodeConfig.Resources
 }
 
 func (hnp *HumioNodePool) GetExtraKafkaConfigs() string {
-	return hnp.humioNodeSpec.ExtraKafkaConfigs
+	return hnp.humioNodeConfig.ExtraKafkaConfigs
 }
 
 func (hnp *HumioNodePool) GetExtraKafkaConfigsConfigMapName() string {
@@ -1067,18 +1124,18 @@ func (hnp *HumioNodePool) GetPath() string {
 }
 
 func (hnp *HumioNodePool) GetHumioServiceLabels() map[string]string {
-	return hnp.humioNodeSpec.HumioServiceLabels
+	return hnp.humioNodeConfig.HumioServiceLabels
 }
 
 func (hnp *HumioNodePool) GetTerminationGracePeriodSeconds() *int64 {
-	if hnp.humioNodeSpec.TerminationGracePeriodSeconds == nil {
+	if hnp.humioNodeConfig.TerminationGracePeriodSeconds == nil {
 		return helpers.Int64Ptr(300)
 	}
-	return hnp.humioNodeSpec.TerminationGracePeriodSeconds
+	return hnp.humioNodeConfig.TerminationGracePeriodSeconds
 }
 
 func (hnp *HumioNodePool) GetContainerLifecycle() *corev1.Lifecycle {
-	return hnp.humioNodeSpec.ContainerLifecycle
+	return hnp.humioNodeConfig.ContainerLifecycle
 }
 
 func (hnp *HumioNodePool) GetIDPCertificateSecretName() string {
@@ -1089,34 +1146,34 @@ func (hnp *HumioNodePool) GetIDPCertificateSecretName() string {
 }
 
 func (hnp *HumioNodePool) GetExtraHumioVolumeMounts() []corev1.VolumeMount {
-	return hnp.humioNodeSpec.ExtraHumioVolumeMounts
+	return hnp.humioNodeConfig.ExtraHumioVolumeMounts
 }
 
 func (hnp *HumioNodePool) GetExtraVolumes() []corev1.Volume {
-	return hnp.humioNodeSpec.ExtraVolumes
+	return hnp.humioNodeConfig.ExtraVolumes
 }
 
 func (hnp *HumioNodePool) GetHumioServiceAnnotations() map[string]string {
-	return hnp.humioNodeSpec.HumioServiceAnnotations
+	return hnp.humioNodeConfig.HumioServiceAnnotations
 }
 
 func (hnp *HumioNodePool) GetHumioServicePort() int32 {
-	if hnp.humioNodeSpec.HumioServicePort != 0 {
-		return hnp.humioNodeSpec.HumioServicePort
+	if hnp.humioNodeConfig.HumioServicePort != 0 {
+		return hnp.humioNodeConfig.HumioServicePort
 	}
 	return HumioPort
 }
 
 func (hnp *HumioNodePool) GetHumioESServicePort() int32 {
-	if hnp.humioNodeSpec.HumioESServicePort != 0 {
-		return hnp.humioNodeSpec.HumioESServicePort
+	if hnp.humioNodeConfig.HumioESServicePort != 0 {
+		return hnp.humioNodeConfig.HumioESServicePort
 	}
 	return ElasticPort
 }
 
 func (hnp *HumioNodePool) GetServiceType() corev1.ServiceType {
-	if hnp.humioNodeSpec.HumioServiceType != "" {
-		return hnp.humioNodeSpec.HumioServiceType
+	if hnp.humioNodeConfig.HumioServiceType != "" {
+		return hnp.humioNodeConfig.HumioServiceType
 	}
 	return corev1.ServiceTypeClusterIP
 }
@@ -1129,19 +1186,19 @@ func (hnp *HumioNodePool) GetServiceName() string {
 }
 
 func (hnp *HumioNodePool) NodePoolServiceEnabled() bool {
-	if hnp.humioNodeSpec.EnableNodePoolService == nil {
+	if hnp.humioNodeConfig.EnableNodePoolService == nil {
 		return true
 	}
-	return *hnp.humioNodeSpec.EnableNodePoolService
+	return *hnp.humioNodeConfig.EnableNodePoolService
 }
 
 func (hnp *HumioNodePool) InitContainerDisabled() bool {
-	return hnp.humioNodeSpec.DisableInitContainer
+	return hnp.humioNodeConfig.DisableInitContainer
 }
 
 func (hnp *HumioNodePool) PVCsEnabled() bool {
 	emptyPersistentVolumeClaimSpec := corev1.PersistentVolumeClaimSpec{}
-	return !reflect.DeepEqual(hnp.humioNodeSpec.DataVolumePersistentVolumeClaimSpecTemplate, emptyPersistentVolumeClaimSpec)
+	return !reflect.DeepEqual(hnp.humioNodeConfig.DataVolumePersistentVolumeClaimSpecTemplate, emptyPersistentVolumeClaimSpec)
 
 }
 
@@ -1172,16 +1229,16 @@ func (hnp *HumioNodePool) GetUpdateStrategy() *humiov1alpha1.HumioUpdateStrategy
 	defaultZoneAwareness := true
 	defaultMaxUnavailable := intstr.FromInt32(1)
 
-	if hnp.humioNodeSpec.UpdateStrategy != nil {
-		if hnp.humioNodeSpec.UpdateStrategy.EnableZoneAwareness == nil {
-			hnp.humioNodeSpec.UpdateStrategy.EnableZoneAwareness = &defaultZoneAwareness
+	if hnp.humioNodeConfig.UpdateStrategy != nil {
+		if hnp.humioNodeConfig.UpdateStrategy.EnableZoneAwareness == nil {
+			hnp.humioNodeConfig.UpdateStrategy.EnableZoneAwareness = &defaultZoneAwareness
 		}
 
-		if hnp.humioNodeSpec.UpdateStrategy.MaxUnavailable == nil {
-			hnp.humioNodeSpec.UpdateStrategy.MaxUnavailable = &defaultMaxUnavailable
+		if hnp.humioNodeConfig.UpdateStrategy.MaxUnavailable == nil {
+			hnp.humioNodeConfig.UpdateStrategy.MaxUnavailable = &defaultMaxUnavailable
 		}
 
-		return hnp.humioNodeSpec.UpdateStrategy
+		return hnp.humioNodeConfig.UpdateStrategy
 	}
 
 	return &humiov1alpha1.HumioUpdateStrategy{
@@ -1193,7 +1250,7 @@ func (hnp *HumioNodePool) GetUpdateStrategy() *humiov1alpha1.HumioUpdateStrategy
 }
 
 func (hnp *HumioNodePool) GetExpireAfter() *metav1.Duration {
-	return hnp.humioNodeSpec.ExpireAfter
+	return hnp.humioNodeConfig.ExpireAfter
 }
 
 // expireAfterOrClusterDefault returns the per-nodePool override when set, else the cluster-wide
@@ -1207,7 +1264,7 @@ func expireAfterOrClusterDefault(nodePool, cluster *metav1.Duration) *metav1.Dur
 }
 
 func (hnp *HumioNodePool) GetPriorityClassName() string {
-	return hnp.humioNodeSpec.PriorityClassName
+	return hnp.humioNodeConfig.PriorityClassName
 }
 
 func (hnp *HumioNodePool) OkToDeletePvc() bool {
@@ -1219,8 +1276,8 @@ func (hnp *HumioNodePool) OkToDeletePvc() bool {
 // ingest-only roles (ingestonly, lightweightingestonly) return an empty slice;
 // all other roles return the default OperatorInternal feature.
 func (hnp *HumioNodePool) GetNodePoolFeatureAllowedAPIRequestTypes() []string {
-	if hnp.humioNodeSpec.NodePoolFeatures.AllowedAPIRequestTypes != nil {
-		return *hnp.humioNodeSpec.NodePoolFeatures.AllowedAPIRequestTypes
+	if hnp.humioNodeConfig.NodePoolFeatures.AllowedAPIRequestTypes != nil {
+		return *hnp.humioNodeConfig.NodePoolFeatures.AllowedAPIRequestTypes
 	}
 
 	nodeRoles := EnvVarValue(hnp.GetEnvironmentVariables(), EnvVarNodeRoles)
@@ -1233,15 +1290,15 @@ func (hnp *HumioNodePool) GetNodePoolFeatureAllowedAPIRequestTypes() []string {
 
 // GetDependencyCheckConfig returns the dependency check configuration
 func (hnp *HumioNodePool) GetDependencyCheckConfig() *humiov1alpha1.DependencyCheckConfig {
-	return hnp.humioNodeSpec.DependencyCheck
+	return hnp.humioNodeConfig.DependencyCheck
 }
 
 // DependencyCheckEnabled returns true if dependency checking is enabled
 func (hnp *HumioNodePool) DependencyCheckEnabled() bool {
-	if hnp.humioNodeSpec.DependencyCheck == nil {
+	if hnp.humioNodeConfig.DependencyCheck == nil {
 		return false
 	}
-	enforcement := hnp.humioNodeSpec.DependencyCheck.Enforcement
+	enforcement := hnp.humioNodeConfig.DependencyCheck.Enforcement
 	if enforcement == "" {
 		enforcement = "required"
 	}
@@ -1385,7 +1442,7 @@ func NodePoolFilterIsConfigured(nodePool *HumioNodePool) bool {
 	if nodePool.GetRawNodePoolName() != "" {
 		return true
 	}
-	return nodePool.humioNodeSpec.NodeCount != nil || nodePool.humioNodeSpec.Autoscaling != nil
+	return nodePool.humioNodeConfig.NodeCount != nil || nodePool.humioNodeConfig.Autoscaling != nil
 }
 
 func MergeContainerIntoPod(podSpec *corev1.PodSpec, newContainer corev1.Container) *corev1.PodSpec {

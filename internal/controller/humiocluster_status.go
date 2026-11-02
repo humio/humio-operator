@@ -83,6 +83,18 @@ type observedGenerationOption struct {
 	observedGeneration int64
 }
 
+// humioNodeCounts is one pool's HumioNodes sorted by state. See countHumioNodesByState.
+type humioNodeCounts struct {
+	joined, joining, replacing, removing int32
+}
+
+// humioNodeCountsOption writes the counts of each pool into the existing status entry of the pool. It
+// never adds or removes an entry, because that would restart the reconcile. A pool missing from
+// counts reads zero.
+type humioNodeCountsOption struct {
+	counts map[string]humioNodeCounts
+}
+
 type StatusOptions interface {
 	Get() []Option
 }
@@ -320,6 +332,46 @@ func (o observedGenerationOption) Apply(hc *humiov1alpha1.HumioCluster) {
 
 func (observedGenerationOption) GetResult() (reconcile.Result, error) {
 	return reconcile.Result{}, nil
+}
+
+func (o *optionBuilder) withHumioNodeCounts(counts map[string]humioNodeCounts) *optionBuilder {
+	o.options = append(o.options, humioNodeCountsOption{counts: counts})
+	return o
+}
+
+func (o humioNodeCountsOption) Apply(hc *humiov1alpha1.HumioCluster) {
+	for idx := range hc.Status.NodePoolStatus {
+		entry := &hc.Status.NodePoolStatus[idx]
+		counts := o.counts[entry.Name]
+		entry.HumioNodesJoined = counts.joined
+		entry.HumioNodesJoining = counts.joining
+		entry.HumioNodesReplacing = counts.replacing
+		entry.HumioNodesRemoving = counts.removing
+	}
+}
+
+func (humioNodeCountsOption) GetResult() (reconcile.Result, error) {
+	return reconcile.Result{}, nil
+}
+
+// countHumioNodesByState puts each of a pool's HumioNodes into exactly one count. A replacement is
+// counted by its request, not its phase: the request covers the whole replacement, the phase does not.
+func countHumioNodesByState(humioNodes []humiov1alpha1.HumioNode) humioNodeCounts {
+	var counts humioNodeCounts
+	for idx := range humioNodes {
+		hn := &humioNodes[idx]
+		switch {
+		case hn.DeletionTimestamp != nil:
+			counts.removing++
+		case hn.Annotations[ReplacePodAnnotation] != "":
+			counts.replacing++
+		case hn.Status.Phase == humiov1alpha1.HumioNodePhaseActive:
+			counts.joined++
+		default:
+			counts.joining++
+		}
+	}
+	return counts
 }
 
 func (r *HumioClusterReconciler) updateStatus(ctx context.Context, statusWriter client.StatusWriter, hc *humiov1alpha1.HumioCluster, options StatusOptions) (reconcile.Result, error) {
