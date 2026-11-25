@@ -401,9 +401,12 @@ var _ = Describe("Humio Scheduled Search v1beta1", Ordered, Label("envtest", "du
 						Typename: helpers.StringPtr("OrganizationOwnership"),
 					},
 				},
-				BackfillLimitV2:    helpers.IntPtr(updatedScheduledSearch.Spec.BackfillLimit),
-				MaxWaitTimeSeconds: helpers.Int64Ptr(int64(0)),                    // V1 doesn't have this field
-				QueryTimestampType: humiographql.QueryTimestampTypeEventtimestamp, // humiographql.QueryTimestampTypeEventtimestamp
+				BackfillLimitV2: helpers.IntPtr(updatedScheduledSearch.Spec.BackfillLimit),
+				// The operator sends no maxWaitTimeSeconds for EventTimestamp searches (see
+				// UpdateScheduledSearchV2 in internal/humio/client.go), and LogScale then returns nil.
+				// Expecting 0 only passed against the mock client, which always returns a value.
+				MaxWaitTimeSeconds: expectedMaxWaitTimeSeconds(humiographql.QueryTimestampTypeEventtimestamp),
+				QueryTimestampType: humiographql.QueryTimestampTypeEventtimestamp,
 			}
 
 			Eventually(func() *humiographql.ScheduledSearchDetailsV2 {
@@ -607,6 +610,9 @@ var _ = Describe("HumioScheduledSearch - AllowDataDeletion", Ordered, Label("env
 			ManagedClusterName: clusterKey.Name,
 			Name:               "scheduledsearch-test-action",
 			ViewName:           testRepo.Spec.Name,
+			// Without this the action's deletion is blocked, so its cleanup waited out the full 30s
+			// timeout and left the action stuck behind its finalizer.
+			AllowDataDeletion: true,
 			EmailProperties: &humiov1alpha1.HumioActionEmailProperties{
 				Recipients: []string{emailActionExample},
 			},
@@ -689,7 +695,7 @@ var _ = Describe("HumioScheduledSearch - AllowDataDeletion", Ordered, Label("env
 		Consistently(func() bool {
 			err := k8sClient.Get(ctx, key, fetchedSearch)
 			return err == nil && fetchedSearch.GetDeletionTimestamp() != nil
-		}, "10s", suite.TestInterval).Should(BeTrue())
+		}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 		// Cleanup: Remove the stuck resource by removing its finalizer
 		suite.UsingClusterBy(clusterKey.Name, "HumioScheduledSearch AllowDataDeletion: Cleaning up stuck resource")
@@ -756,3 +762,17 @@ var _ = Describe("HumioScheduledSearch - AllowDataDeletion", Ordered, Label("env
 		}, testTimeout, suite.TestInterval).Should(BeTrue())
 	})
 })
+
+// expectedMaxWaitTimeSeconds returns the maxWaitTimeSeconds that GetScheduledSearchV2 reports for a
+// search created by the operator. The operator only sends the field for non-EventTimestamp searches.
+// Real LogScale then returns nil, while the mock client (envtest and dummy runs, which use no real
+// LogScale) always echoes the spec value, 0 by default.
+func expectedMaxWaitTimeSeconds(queryTimestampType humiographql.QueryTimestampType) *int64 {
+	if helpers.UseEnvtest() || helpers.UseDummyImage() {
+		return helpers.Int64Ptr(int64(0))
+	}
+	if queryTimestampType == humiographql.QueryTimestampTypeEventtimestamp {
+		return nil
+	}
+	return helpers.Int64Ptr(int64(0))
+}

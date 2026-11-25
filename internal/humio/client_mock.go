@@ -1573,7 +1573,7 @@ func (h *MockClientConfig) IsFeatureFlagEnabled(_ context.Context, _ *humioapi.C
 	defer humioClientMu.Unlock()
 	supportedFlag := resourceKey{
 		clusterName:  fmt.Sprintf("%s%s", featureFlag.Spec.ManagedClusterName, featureFlag.Spec.ExternalClusterName),
-		resourceName: "ArrayFunctions",
+		resourceName: "FleetCollectorMetrics",
 	}
 	if _, found := h.apiClient.FeatureFlag[supportedFlag]; !found {
 		h.apiClient.FeatureFlag[supportedFlag] = false
@@ -1878,7 +1878,7 @@ func (h *MockClientConfig) UpdateScheduledSearch(_ context.Context, _ *humioapi.
 	return nil
 }
 
-func (h *MockClientConfig) UpdateScheduledSearchV2(_ context.Context, _ *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch) error {
+func (h *MockClientConfig) UpdateScheduledSearchV2(_ context.Context, _ *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, _ bool) error {
 	humioClientMu.Lock()
 	defer humioClientMu.Unlock()
 

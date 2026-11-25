@@ -50,7 +50,7 @@ if [[ $use_certmanager == "true" ]]; then
 fi
 
 $kubectl apply --server-side=true -k config/crd/
-$kubectl run test-pod --env="GINKGO_NODES=$ginkgo_nodes" --env="DOCKER_USERNAME=$docker_username" \
+$kubectl run test-pod --env="GINKGO_NODES=$ginkgo_nodes" --env="DUMMY_GINKGO_PROCS=${DUMMY_GINKGO_PROCS:-1}" --env="DOCKER_USERNAME=$docker_username" \
   --env="DOCKER_PASSWORD=$docker_password" --env="USE_CERTMANAGER=$use_certmanager" --env="PRESERVE_KIND_CLUSTER=$preserve_kind_cluster" --env="SUITE=${SUITE:-}" \
   --labels="app=humio-operator,app.kubernetes.io/instance=humio-operator,app.kubernetes.io/component=webhook" \
   --restart=Never --image=testcontainer --image-pull-policy=Never -- sleep 86400

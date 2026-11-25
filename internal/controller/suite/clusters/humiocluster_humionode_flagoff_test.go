@@ -19,6 +19,7 @@ package clusters
 import (
 	"context"
 	"fmt"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -28,6 +29,7 @@ import (
 
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
 	"github.com/humio/humio-operator/internal/controller/suite"
+	"github.com/humio/humio-operator/internal/helpers"
 	"github.com/humio/humio-operator/internal/kubernetes"
 )
 
@@ -112,7 +114,9 @@ var _ = Describe("HumioCluster Controller HumioNode CR path, flag turned off", L
 		// The removal path must leave both CRs alone.
 		suite.UsingClusterBy(key.Name, "Turning the flag off: nothing may be added or removed")
 		setSpec(false, 3)
-		Consistently(pokeAndCount, "15s", suite.TestInterval).Should(Equal("crs=2 legacyPods=1"))
+		// Every poll pokes a reconcile, so the window is measured in reconciles, not wall time: envtest
+		// polls every 250ms, so 5s still covers ~20 reconciles. Kind polls every 1s and keeps 15s.
+		Consistently(pokeAndCount, flagOffHoldWindow(), suite.TestInterval).Should(Equal("crs=2 legacyPods=1"))
 
 		suite.UsingClusterBy(key.Name, "Scaling to one with the flag off: the HumioNode CRs go first")
 		setSpec(false, 1)
@@ -120,3 +124,12 @@ var _ = Describe("HumioCluster Controller HumioNode CR path, flag turned off", L
 		Consistently(pokeAndCount, "5s", suite.TestInterval).Should(Equal("crs=0 legacyPods=1"))
 	})
 })
+
+// flagOffHoldWindow keeps the number of poked reconciles in the "nothing may change" window about
+// the same across modes. See suite.TestInterval.
+func flagOffHoldWindow() time.Duration {
+	if helpers.UseEnvtest() {
+		return 5 * time.Second
+	}
+	return 15 * time.Second
+}

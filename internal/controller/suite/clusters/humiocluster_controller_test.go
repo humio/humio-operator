@@ -259,7 +259,7 @@ var _ = Describe("HumioCluster Controller", func() {
 				Namespace: testProcessNamespace,
 			}
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			toCreate.Spec.Image = "humio/humio-core:1.225.0"
+			// The default image is LogScale 1.225.0+, where extraKafkaConfigs was removed
 			toCreate.Spec.ExtraKafkaConfigs = "security.protocol=SSL\nbootstrap.servers=kafka:9092"
 
 			ctx := context.Background()
@@ -299,47 +299,6 @@ var _ = Describe("HumioCluster Controller", func() {
 
 			suite.UsingClusterBy(key.Name, "error message should reference spec.commonEnvironmentVariables")
 			Expect(updatedHumioCluster.Status.Message).Should(ContainSubstring("spec.commonEnvironmentVariables"))
-		})
-
-		It("Should allow extraKafkaConfigs with version < 1.225.0 (before removal)", func() {
-			key := types.NamespacedName{
-				Name:      "humiocluster-kafka-config-ok",
-				Namespace: testProcessNamespace,
-			}
-			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			// Use default version (1.159.1) which is < 1.225.0 and should allow extraKafkaConfigs
-			// extraKafkaConfigs is already set to "security.protocol=PLAINTEXT" by ConstructBasicSingleNodeHumioCluster
-
-			ctx := context.Background()
-			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
-			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
-
-			var updatedHumioCluster humiov1alpha1.HumioCluster
-			suite.UsingClusterBy(key.Name, "should reach running state (not ConfigError)")
-			Eventually(func() string {
-				err := k8sClient.Get(ctx, key, &updatedHumioCluster)
-				if err != nil && !k8serrors.IsNotFound(err) {
-					Expect(err).Should(Succeed())
-				}
-				return updatedHumioCluster.Status.State
-			}, testTimeout, suite.TestInterval).Should(Equal(humiov1alpha1.HumioClusterStateRunning))
-
-			suite.UsingClusterBy(key.Name, "should have EXTRA_KAFKA_CONFIGS_FILE env var in pods")
-			clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-			Expect(clusterPods).ToNot(BeEmpty())
-
-			foundEnvVar := false
-			for _, container := range clusterPods[0].Spec.Containers {
-				if container.Name == humioContainerName {
-					for _, env := range container.Env {
-						if env.Name == "EXTRA_KAFKA_CONFIGS_FILE" {
-							foundEnvVar = true
-							break
-						}
-					}
-				}
-			}
-			Expect(foundEnvVar).To(BeTrue(), "EXTRA_KAFKA_CONFIGS_FILE env var should be present for version < 1.225.0")
 		})
 	})
 
@@ -2008,36 +1967,12 @@ var _ = Describe("HumioCluster Controller", func() {
 				Type: humiov1alpha1.HumioClusterUpdateStrategyRollingUpdate,
 			}
 			toCreate.Spec.NodeCount = ptr.To(int32(2))
-			toCreate.Spec.EnvironmentVariables = []corev1.EnvVar{
+			toCreate.Spec.EnvironmentVariables = append([]corev1.EnvVar{
 				{
 					Name:  "test",
 					Value: "",
 				},
-				{
-					Name:  "KAFKA_SERVERS",
-					Value: "humio-cp-kafka-0.humio-cp-kafka-headless.default:9092",
-				},
-				{
-					Name:  "HUMIO_KAFKA_TOPIC_PREFIX",
-					Value: key.Name,
-				},
-				{
-					Name:  "AUTHENTICATION_METHOD",
-					Value: "oauth",
-				},
-				{
-					Name:  "ENABLE_IOC_SERVICE",
-					Value: "false",
-				},
-				{
-					Name:  "HUMIO_JVM_LOG_OPTS",
-					Value: "-Xlog:gc+jni=debug:stdout -Xlog:gc*:stdout:time,tags",
-				},
-				{
-					Name:  "HUMIO_OPTS",
-					Value: "-Dakka.log-config-on-start=on -Dlog4j2.formatMsgNoLookups=true -Dzookeeper.client.secure=false",
-				},
-			}
+			}, suite.BasicHumioEnvVars(key)...)
 
 			suite.UsingClusterBy(key.Name, "Creating the cluster successfully")
 			ctx := context.Background()
@@ -2052,36 +1987,12 @@ var _ = Describe("HumioCluster Controller", func() {
 			}
 
 			suite.UsingClusterBy(key.Name, "Updating the environment variable successfully")
-			updatedEnvironmentVariables := []corev1.EnvVar{
+			updatedEnvironmentVariables := append([]corev1.EnvVar{
 				{
 					Name:  "test",
 					Value: "update",
 				},
-				{
-					Name:  "KAFKA_SERVERS",
-					Value: "humio-cp-kafka-0.humio-cp-kafka-headless.default:9092",
-				},
-				{
-					Name:  "HUMIO_KAFKA_TOPIC_PREFIX",
-					Value: key.Name,
-				},
-				{
-					Name:  "AUTHENTICATION_METHOD",
-					Value: "oauth",
-				},
-				{
-					Name:  "ENABLE_IOC_SERVICE",
-					Value: "false",
-				},
-				{
-					Name:  "HUMIO_JVM_LOG_OPTS",
-					Value: "-Xlog:gc+jni=debug:stdout -Xlog:gc*:stdout:time,tags",
-				},
-				{
-					Name:  "HUMIO_OPTS",
-					Value: "-Dakka.log-config-on-start=on -Dlog4j2.formatMsgNoLookups=true -Dzookeeper.client.secure=false",
-				},
-			}
+			}, suite.BasicHumioEnvVars(key)...)
 
 			Eventually(func() error {
 				updatedHumioCluster = humiov1alpha1.HumioCluster{}
@@ -2139,36 +2050,16 @@ var _ = Describe("HumioCluster Controller", func() {
 			}
 			toCreate.Spec.NodeCount = ptr.To(int32(1))
 			toCreate.Spec.NodePools[0].NodeCount = 1
-			toCreate.Spec.CommonEnvironmentVariables = []corev1.EnvVar{
+			toCreate.Spec.CommonEnvironmentVariables = append([]corev1.EnvVar{
 				{
 					Name:  "COMMON_ENV_VAR",
 					Value: "value",
 				},
 				{
-					Name:  "HUMIO_OPTS",
-					Value: "-Dakka.log-config-on-start=on -Dlog4j2.formatMsgNoLookups=true -Dzookeeper.client.secure=false",
-				},
-				{
-					Name:  "KAFKA_SERVERS",
-					Value: "humio-cp-kafka-0.humio-cp-kafka-headless.default:9092",
-				},
-				{
-					Name:  "HUMIO_KAFKA_TOPIC_PREFIX",
-					Value: key.Name,
-				},
-				{
-					Name:  "AUTHENTICATION_METHOD",
-					Value: "oauth",
-				},
-				{
-					Name:  "ENABLE_IOC_SERVICE",
-					Value: "false",
-				},
-				{
 					Name:  "test",
 					Value: "common",
 				},
-			}
+			}, suite.BasicHumioEnvVars(key)...)
 			toCreate.Spec.EnvironmentVariables = []corev1.EnvVar{
 				{
 					Name:  "test",
@@ -2237,32 +2128,14 @@ var _ = Describe("HumioCluster Controller", func() {
 			}
 
 			suite.UsingClusterBy(key.Name, "Updating the environment variable on main node pool successfully")
-			updatedCommonEnvironmentVariables := []corev1.EnvVar{
+			// Keep the base env in the common list: every pool inherits it, so only the main pool's own
+			// "test" variable changes and only the main pool restarts.
+			updatedCommonEnvironmentVariables := append([]corev1.EnvVar{
 				{
 					Name:  "COMMON_ENV_VAR",
 					Value: "value",
 				},
-				{
-					Name:  "HUMIO_OPTS",
-					Value: "-Dakka.log-config-on-start=on -Dlog4j2.formatMsgNoLookups=true -Dzookeeper.client.secure=false",
-				},
-				{
-					Name:  "KAFKA_SERVERS",
-					Value: "humio-cp-kafka-0.humio-cp-kafka-headless.default:9092",
-				},
-				{
-					Name:  "HUMIO_KAFKA_TOPIC_PREFIX",
-					Value: key.Name,
-				},
-				{
-					Name:  "AUTHENTICATION_METHOD",
-					Value: "oauth",
-				},
-				{
-					Name:  "ENABLE_IOC_SERVICE",
-					Value: "false",
-				},
-			}
+			}, suite.BasicHumioEnvVars(key)...)
 			updatedEnvironmentVariables := []corev1.EnvVar{
 				{
 					Name:  "test",
@@ -3544,84 +3417,58 @@ var _ = Describe("HumioCluster Controller", func() {
 	})
 
 	Context("Humio Cluster Extra Kafka Configs", Label("envtest", "dummy", "real"), func() {
-		It("Should correctly handle extra kafka configs (version-aware behavior)", func() {
+		It("Should block extraKafkaConfigs on a running cluster and recover once it is removed", func() {
 			key := types.NamespacedName{
 				Name:      "humiocluster-extrakafkaconfigs",
 				Namespace: testProcessNamespace,
 			}
+			// All supported LogScale versions are 1.225.0+, where extraKafkaConfigs was removed.
+			// Adding it to a running cluster must be rejected without touching the pods, and
+			// removing it again (migrating to KAFKA_COMMON_* env vars) must bring the cluster back.
 			toCreate := suite.ConstructBasicSingleNodeHumioCluster(key, true)
-			// This test validates version-aware EXTRA_KAFKA_CONFIGS_FILE behavior
-			// - LogScale < 1.225.0: Uses file-based Kafka configuration (backward compatibility)
-			// - LogScale >= 1.225.0: Skips file-based config to prevent startup failures
 
-			suite.UsingClusterBy(key.Name, "Creating the cluster successfully with extra kafka configs")
+			suite.UsingClusterBy(key.Name, "Creating the cluster successfully without extra kafka configs")
 			ctx := context.Background()
 			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
 			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
 
-			clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-			for _, pod := range clusterPods {
-				humioIdx, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
-				Expect(pod.Spec.Containers[humioIdx].Env).To(ContainElement(corev1.EnvVar{
-					Name:  "EXTRA_KAFKA_CONFIGS_FILE",
-					Value: fmt.Sprintf("/var/lib/humio/extra-kafka-configs-configmap/%s", controller.ExtraKafkaPropertiesFilename),
-				}))
-			}
+			hnp := controller.NewHumioNodeManagerFromHumioCluster(toCreate)
 
-			suite.UsingClusterBy(key.Name, "Confirming pods have additional volume mounts for extra kafka configs")
-			Eventually(func() []corev1.VolumeMount {
-				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-				for _, pod := range clusterPods {
-					humioIdx, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
-					return pod.Spec.Containers[humioIdx].VolumeMounts
-				}
-				return []corev1.VolumeMount{}
-			}, testTimeout, suite.TestInterval).Should(ContainElement(corev1.VolumeMount{
-				Name:      "extra-kafka-configs",
-				ReadOnly:  true,
-				MountPath: "/var/lib/humio/extra-kafka-configs-configmap",
-			}))
-
-			suite.UsingClusterBy(key.Name, "Confirming pods have additional volumes for extra kafka configs")
-			mode := int32(420)
-			Eventually(func() []corev1.Volume {
-				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-				for _, pod := range clusterPods {
-					return pod.Spec.Volumes
-				}
-				return []corev1.Volume{}
-			}, testTimeout, suite.TestInterval).Should(ContainElement(corev1.Volume{
-				Name: "extra-kafka-configs",
-				VolumeSource: corev1.VolumeSource{
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetExtraKafkaConfigsConfigMapName(),
-						},
-						DefaultMode: &mode,
-					},
-				},
-			}))
-
-			suite.UsingClusterBy(key.Name, "Confirming config map contains desired extra kafka configs")
-			configMap, _ := kubernetes.GetConfigMap(ctx, k8sClient, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetExtraKafkaConfigsConfigMapName(), key.Namespace)
-			Expect(configMap.Data[controller.ExtraKafkaPropertiesFilename]).To(Equal(toCreate.Spec.ExtraKafkaConfigs))
-
+			suite.UsingClusterBy(key.Name, "Adding extra kafka configs")
 			var updatedHumioCluster humiov1alpha1.HumioCluster
-			updatedExtraKafkaConfigs := "client.id=EXAMPLE"
 			Eventually(func() error {
 				err := k8sClient.Get(ctx, key, &updatedHumioCluster)
 				if err != nil {
 					return err
 				}
-				updatedHumioCluster.Spec.ExtraKafkaConfigs = updatedExtraKafkaConfigs
+				updatedHumioCluster.Spec.ExtraKafkaConfigs = "security.protocol=PLAINTEXT"
 				return k8sClient.Update(ctx, &updatedHumioCluster)
 			}, testTimeout, suite.TestInterval).Should(Succeed())
 
+			suite.UsingClusterBy(key.Name, "Confirming the cluster goes into ConfigError state with migration instructions")
 			Eventually(func() string {
-				configMap, _ := kubernetes.GetConfigMap(ctx, k8sClient, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetExtraKafkaConfigsConfigMapName(), key.Namespace)
-				return configMap.Data[controller.ExtraKafkaPropertiesFilename]
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(Equal(humiov1alpha1.HumioClusterStateConfigError))
+			Expect(updatedHumioCluster.Status.Message).Should(ContainSubstring("extraKafkaConfigs is not supported in LogScale 1.225.0+"))
+			Expect(updatedHumioCluster.Status.Message).Should(ContainSubstring("KAFKA_COMMON_SECURITY_PROTOCOL"))
 
-			}, testTimeout, suite.TestInterval).Should(Equal(updatedExtraKafkaConfigs))
+			suite.UsingClusterBy(key.Name, "Confirming no extra kafka configs config map is created")
+			_, err := kubernetes.GetConfigMap(ctx, k8sClient, hnp.GetExtraKafkaConfigsConfigMapName(), key.Namespace)
+			Expect(k8serrors.IsNotFound(err)).To(BeTrue())
+
+			suite.UsingClusterBy(key.Name, "Confirming pods do not use file-based kafka configs")
+			clusterPods, _ := kubernetes.ListPods(ctx, k8sClient, key.Namespace, hnp.GetPodLabels())
+			Expect(clusterPods).ToNot(BeEmpty())
+			for _, pod := range clusterPods {
+				humioIdx, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
+				for _, env := range pod.Spec.Containers[humioIdx].Env {
+					Expect(env.Name).ToNot(Equal("EXTRA_KAFKA_CONFIGS_FILE"))
+				}
+				for _, volume := range pod.Spec.Volumes {
+					Expect(volume.Name).ToNot(Equal("extra-kafka-configs"))
+				}
+			}
 
 			suite.UsingClusterBy(key.Name, "Removing extra kafka configs")
 			Eventually(func() error {
@@ -3633,52 +3480,11 @@ var _ = Describe("HumioCluster Controller", func() {
 				return k8sClient.Update(ctx, &updatedHumioCluster)
 			}, testTimeout, suite.TestInterval).Should(Succeed())
 
-			suite.UsingClusterBy(key.Name, "Confirming pods do not have environment variable when config is removed")
-			// When ExtraKafkaConfigs is empty, EXTRA_KAFKA_CONFIGS_FILE should be absent regardless of LogScale version
-			Eventually(func() []corev1.EnvVar {
-				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-				for _, pod := range clusterPods {
-					humioIdx, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
-					return pod.Spec.Containers[humioIdx].Env
-				}
-				return []corev1.EnvVar{}
-			}, testTimeout, suite.TestInterval).ShouldNot(ContainElement(corev1.EnvVar{
-				Name:  "EXTRA_KAFKA_CONFIGS_FILE",
-				Value: fmt.Sprintf("/var/lib/humio/extra-kafka-configs-configmap/%s", controller.ExtraKafkaPropertiesFilename),
-			}))
-
-			suite.UsingClusterBy(key.Name, "Confirming pods do not have additional volume mounts for extra kafka configs")
-			Eventually(func() []corev1.VolumeMount {
-				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-				for _, pod := range clusterPods {
-					humioIdx, _ := kubernetes.GetContainerIndexByName(pod, controller.HumioContainerName)
-					return pod.Spec.Containers[humioIdx].VolumeMounts
-				}
-				return []corev1.VolumeMount{}
-			}, testTimeout, suite.TestInterval).ShouldNot(ContainElement(corev1.VolumeMount{
-				Name:      "extra-kafka-configs",
-				ReadOnly:  true,
-				MountPath: "/var/lib/humio/extra-kafka-configs-configmap",
-			}))
-
-			suite.UsingClusterBy(key.Name, "Confirming pods do not have additional volumes for extra kafka configs")
-			Eventually(func() []corev1.Volume {
-				clusterPods, _ = kubernetes.ListPods(ctx, k8sClient, key.Namespace, controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetPodLabels())
-				for _, pod := range clusterPods {
-					return pod.Spec.Volumes
-				}
-				return []corev1.Volume{}
-			}, testTimeout, suite.TestInterval).ShouldNot(ContainElement(corev1.Volume{
-				Name: "extra-kafka-configs",
-				VolumeSource: corev1.VolumeSource{
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: controller.NewHumioNodeManagerFromHumioCluster(toCreate).GetExtraKafkaConfigsConfigMapName(),
-						},
-						DefaultMode: &mode,
-					},
-				},
-			}))
+			suite.UsingClusterBy(key.Name, "Confirming the cluster goes back to Running state")
+			Eventually(func() string {
+				Expect(k8sClient.Get(ctx, key, &updatedHumioCluster)).Should(Succeed())
+				return updatedHumioCluster.Status.State
+			}, testTimeout, suite.TestInterval).Should(Equal(humiov1alpha1.HumioClusterStateRunning))
 		})
 	})
 
@@ -4177,8 +3983,8 @@ var _ = Describe("HumioCluster Controller", func() {
 			suite.CreateAndBootstrapCluster(ctx, k8sClient, testHumioClient, toCreate, true, humiov1alpha1.HumioClusterStateRunning, testTimeout)
 			defer suite.CleanupCluster(ctx, k8sClient, toCreate)
 
-			initialExpectedVolumesCount := 4                    // shared, humio-data, extra-kafka-configs, init-service-account-secret
-			initialExpectedHumioContainerVolumeMountsCount := 3 // shared, humio-data, extra-kafka-configs
+			initialExpectedVolumesCount := 3                    // shared, humio-data, init-service-account-secret
+			initialExpectedHumioContainerVolumeMountsCount := 2 // shared, humio-data
 
 			if !helpers.UseEnvtest() {
 				// k8s will automatically inject a service account token
@@ -5545,7 +5351,7 @@ var _ = Describe("HumioCluster Controller", func() {
 					}
 				}
 				return true
-			}, 10*time.Second, suite.TestInterval).Should(BeTrue())
+			}, 3*time.Second, suite.TestInterval).Should(BeTrue())
 		})
 	})
 
@@ -5651,7 +5457,7 @@ var _ = Describe("HumioCluster Controller", func() {
 					}
 				}
 				return true
-			}, 10*time.Second, suite.TestInterval).Should(BeTrue())
+			}, 3*time.Second, suite.TestInterval).Should(BeTrue())
 		})
 	})
 

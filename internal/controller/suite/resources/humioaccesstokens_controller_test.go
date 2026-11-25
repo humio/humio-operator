@@ -181,10 +181,7 @@ var _ = Describe("Humio ViewToken Controller", Label("envtest", "dummy", "real")
 				err := k8sClient.Get(ctx, keyIPFilter, k8sIPFilter)
 				return k8serrors.IsNotFound(err)
 			}, testTimeout, suite.TestInterval).Should(BeTrue())
-			// Give LogScale additional time to fully process the IPFilter deletion
-			// This prevents "object is being deleted" conflicts when the next test
-			// tries to create an IPFilter with the same name
-			time.Sleep(5 * time.Second)
+			// No extra sleep: IPFilter names include UnixNano, so the next spec never reuses this name.
 		}
 		cancel()
 		humioClient.ClearHumioClientConnections(testRepoName)
@@ -652,10 +649,7 @@ var _ = Describe("Humio SystemToken Controller", Label("envtest", "dummy", "real
 				err := k8sClient.Get(ctx, keyIPFilter, k8sIPFilter)
 				return k8serrors.IsNotFound(err)
 			}, testTimeout, suite.TestInterval).Should(BeTrue())
-			// Give LogScale additional time to fully process the IPFilter deletion
-			// This prevents "object is being deleted" conflicts when the next test
-			// tries to create an IPFilter with the same name
-			time.Sleep(5 * time.Second)
+			// No extra sleep: IPFilter names include UnixNano, so the next spec never reuses this name.
 		}
 		cancel()
 		humioClient.ClearHumioClientConnections(testRepoName)
@@ -1104,10 +1098,7 @@ var _ = Describe("Humio OrganizationToken Controller", Label("envtest", "dummy",
 				err := k8sClient.Get(ctx, keyIPFilter, k8sIPFilter)
 				return k8serrors.IsNotFound(err)
 			}, testTimeout, suite.TestInterval).Should(BeTrue())
-			// Give LogScale additional time to fully process the IPFilter deletion
-			// This prevents "object is being deleted" conflicts when the next test
-			// tries to create an IPFilter with the same name
-			time.Sleep(5 * time.Second)
+			// No extra sleep: IPFilter names include UnixNano, so the next spec never reuses this name.
 		}
 		cancel()
 		humioClient.ClearHumioClientConnections(testRepoName)

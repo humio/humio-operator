@@ -41,8 +41,10 @@ import (
 	"k8s.io/utils/ptr"
 )
 
+// testInterval follows suite.TestInterval, which depends on the test mode and is therefore a var.
+var testInterval = suite.TestInterval
+
 const (
-	testInterval  = suite.TestInterval
 	shortTimeout  = time.Second * 10
 	mediumTimeout = time.Second * 30
 	longTimeout   = time.Second * 60
