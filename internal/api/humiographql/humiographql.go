@@ -10500,6 +10500,216 @@ func (v *GetScheduledSearchByIDV2SearchDomainView) GetScheduledSearch() GetSched
 	return v.ScheduledSearch
 }
 
+// GetScheduledSearchTriggerOnEmptyResultV3Response is returned by GetScheduledSearchTriggerOnEmptyResultV3 on success.
+type GetScheduledSearchTriggerOnEmptyResultV3Response struct {
+	// Stability: Long-term
+	SearchDomain GetScheduledSearchTriggerOnEmptyResultV3SearchDomain `json:"-"`
+}
+
+// GetSearchDomain returns GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) GetSearchDomain() GetScheduledSearchTriggerOnEmptyResultV3SearchDomain {
+	return v.SearchDomain
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetScheduledSearchTriggerOnEmptyResultV3Response
+		SearchDomain json.RawMessage `json:"searchDomain"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetScheduledSearchTriggerOnEmptyResultV3Response = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.SearchDomain
+		src := firstPass.SearchDomain
+		if len(src) != 0 && string(src) != "null" {
+			err = __unmarshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalGetScheduledSearchTriggerOnEmptyResultV3Response struct {
+	SearchDomain json.RawMessage `json:"searchDomain"`
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) __premarshalJSON() (*__premarshalGetScheduledSearchTriggerOnEmptyResultV3Response, error) {
+	var retval __premarshalGetScheduledSearchTriggerOnEmptyResultV3Response
+
+	{
+
+		dst := &retval.SearchDomain
+		src := v.SearchDomain
+		var err error
+		*dst, err = __marshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomain includes the requested fields of the GraphQL interface SearchDomain.
+//
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomain is implemented by the following types:
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView
+// The GraphQL type's documentation follows.
+//
+// Common interface for Repositories and Views.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomain interface {
+	implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+	// GetScheduledSearch returns the interface-field "scheduledSearch" from its implementation.
+	// The GraphQL interface field's documentation follows.
+	//
+	// Common interface for Repositories and Views.
+	GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain() {
+}
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain() {
+}
+
+func __unmarshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(b []byte, v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomain) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Repository":
+		*v = new(GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository)
+		return json.Unmarshal(b, *v)
+	case "View":
+		*v = new(GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing SearchDomain.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for GetScheduledSearchTriggerOnEmptyResultV3SearchDomain: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomain) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository:
+		typename = "Repository"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository
+		}{typename, v}
+		return json.Marshal(result)
+	case *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView:
+		typename = "View"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView
+		}{typename, v}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for GetScheduledSearchTriggerOnEmptyResultV3SearchDomain: "%T"`, v)
+	}
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository includes the requested fields of the GraphQL type Repository.
+// The GraphQL type's documentation follows.
+//
+// A repository stores ingested data, configures parsers and data retention policies.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledSearch GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch `json:"scheduledSearch"`
+}
+
+// GetTypename returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository.Typename, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) GetTypename() *string {
+	return v.Typename
+}
+
+// GetScheduledSearch returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository.ScheduledSearch, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch {
+	return v.ScheduledSearch
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch includes the requested fields of the GraphQL type ScheduledSearch.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled search
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch struct {
+	// Flag indicating whether the scheduled search should trigger when it finds en empty result (no events).
+	// Stability: Long-term
+	TriggerOnEmptyResult bool `json:"triggerOnEmptyResult"`
+}
+
+// GetTriggerOnEmptyResult returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch.TriggerOnEmptyResult, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch) GetTriggerOnEmptyResult() bool {
+	return v.TriggerOnEmptyResult
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView includes the requested fields of the GraphQL type View.
+// The GraphQL type's documentation follows.
+//
+// Represents information about a view, pulling data from one or several repositories.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledSearch GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch `json:"scheduledSearch"`
+}
+
+// GetTypename returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView.Typename, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) GetTypename() *string {
+	return v.Typename
+}
+
+// GetScheduledSearch returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView.ScheduledSearch, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch {
+	return v.ScheduledSearch
+}
+
 // GetSearchDomainResponse is returned by GetSearchDomain on success.
 type GetSearchDomainResponse struct {
 	// Stability: Long-term
@@ -23467,6 +23677,215 @@ func (v *UpdateScheduledSearchV2UpdateScheduledSearchV2ScheduledSearch) __premar
 	return &retval, nil
 }
 
+// UpdateScheduledSearchV3Response is returned by UpdateScheduledSearchV3 on success.
+type UpdateScheduledSearchV3Response struct {
+	// Update a scheduled search.
+	// Stability: Long-term
+	UpdateScheduledSearchV3 UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch `json:"updateScheduledSearchV3"`
+}
+
+// GetUpdateScheduledSearchV3 returns UpdateScheduledSearchV3Response.UpdateScheduledSearchV3, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3Response) GetUpdateScheduledSearchV3() UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch {
+	return v.UpdateScheduledSearchV3
+}
+
+// UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch includes the requested fields of the GraphQL type ScheduledSearch.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled search
+type UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch struct {
+	ScheduledSearchDetailsV2 `json:"-"`
+}
+
+// GetId returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Id, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetId() string {
+	return v.ScheduledSearchDetailsV2.Id
+}
+
+// GetName returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Name, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetName() string {
+	return v.ScheduledSearchDetailsV2.Name
+}
+
+// GetDescription returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Description, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetDescription() *string {
+	return v.ScheduledSearchDetailsV2.Description
+}
+
+// GetQueryString returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryString, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryString() string {
+	return v.ScheduledSearchDetailsV2.QueryString
+}
+
+// GetSearchIntervalSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.SearchIntervalSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSearchIntervalSeconds() int64 {
+	return v.ScheduledSearchDetailsV2.SearchIntervalSeconds
+}
+
+// GetSearchIntervalOffsetSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.SearchIntervalOffsetSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSearchIntervalOffsetSeconds() *int64 {
+	return v.ScheduledSearchDetailsV2.SearchIntervalOffsetSeconds
+}
+
+// GetMaxWaitTimeSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.MaxWaitTimeSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetMaxWaitTimeSeconds() *int64 {
+	return v.ScheduledSearchDetailsV2.MaxWaitTimeSeconds
+}
+
+// GetTimeZone returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.TimeZone, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetTimeZone() string {
+	return v.ScheduledSearchDetailsV2.TimeZone
+}
+
+// GetSchedule returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Schedule, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSchedule() string {
+	return v.ScheduledSearchDetailsV2.Schedule
+}
+
+// GetBackfillLimitV2 returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.BackfillLimitV2, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetBackfillLimitV2() *int {
+	return v.ScheduledSearchDetailsV2.BackfillLimitV2
+}
+
+// GetQueryTimestampType returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryTimestampType, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryTimestampType() QueryTimestampType {
+	return v.ScheduledSearchDetailsV2.QueryTimestampType
+}
+
+// GetEnabled returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Enabled, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetEnabled() bool {
+	return v.ScheduledSearchDetailsV2.Enabled
+}
+
+// GetLabels returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Labels, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetLabels() []string {
+	return v.ScheduledSearchDetailsV2.Labels
+}
+
+// GetActionsV2 returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ActionsV2, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetActionsV2() []SharedActionNameType {
+	return v.ScheduledSearchDetailsV2.ActionsV2
+}
+
+// GetQueryOwnership returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryOwnership, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryOwnership() SharedQueryOwnershipType {
+	return v.ScheduledSearchDetailsV2.QueryOwnership
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.ScheduledSearchDetailsV2)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch struct {
+	Id string `json:"id"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	QueryString string `json:"queryString"`
+
+	SearchIntervalSeconds int64 `json:"searchIntervalSeconds"`
+
+	SearchIntervalOffsetSeconds *int64 `json:"searchIntervalOffsetSeconds"`
+
+	MaxWaitTimeSeconds *int64 `json:"maxWaitTimeSeconds"`
+
+	TimeZone string `json:"timeZone"`
+
+	Schedule string `json:"schedule"`
+
+	BackfillLimitV2 *int `json:"backfillLimitV2"`
+
+	QueryTimestampType QueryTimestampType `json:"queryTimestampType"`
+
+	Enabled bool `json:"enabled"`
+
+	Labels []string `json:"labels"`
+
+	ActionsV2 []json.RawMessage `json:"actionsV2"`
+
+	QueryOwnership json.RawMessage `json:"queryOwnership"`
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) __premarshalJSON() (*__premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch, error) {
+	var retval __premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch
+
+	retval.Id = v.ScheduledSearchDetailsV2.Id
+	retval.Name = v.ScheduledSearchDetailsV2.Name
+	retval.Description = v.ScheduledSearchDetailsV2.Description
+	retval.QueryString = v.ScheduledSearchDetailsV2.QueryString
+	retval.SearchIntervalSeconds = v.ScheduledSearchDetailsV2.SearchIntervalSeconds
+	retval.SearchIntervalOffsetSeconds = v.ScheduledSearchDetailsV2.SearchIntervalOffsetSeconds
+	retval.MaxWaitTimeSeconds = v.ScheduledSearchDetailsV2.MaxWaitTimeSeconds
+	retval.TimeZone = v.ScheduledSearchDetailsV2.TimeZone
+	retval.Schedule = v.ScheduledSearchDetailsV2.Schedule
+	retval.BackfillLimitV2 = v.ScheduledSearchDetailsV2.BackfillLimitV2
+	retval.QueryTimestampType = v.ScheduledSearchDetailsV2.QueryTimestampType
+	retval.Enabled = v.ScheduledSearchDetailsV2.Enabled
+	retval.Labels = v.ScheduledSearchDetailsV2.Labels
+	{
+
+		dst := &retval.ActionsV2
+		src := v.ScheduledSearchDetailsV2.ActionsV2
+		*dst = make(
+			[]json.RawMessage,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			var err error
+			*dst, err = __marshalSharedActionNameType(
+				&src)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"unable to marshal UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ScheduledSearchDetailsV2.ActionsV2: %w", err)
+			}
+		}
+	}
+	{
+
+		dst := &retval.QueryOwnership
+		src := v.ScheduledSearchDetailsV2.QueryOwnership
+		var err error
+		*dst, err = __marshalSharedQueryOwnershipType(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ScheduledSearchDetailsV2.QueryOwnership: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
 // UpdateSlackActionResponse is returned by UpdateSlackAction on success.
 type UpdateSlackActionResponse struct {
 	// Update a Slack action.
@@ -25700,6 +26119,22 @@ func (v *__GetScheduledSearchByIDV2Input) GetSearchDomainName() string { return 
 // GetScheduledSearchID returns __GetScheduledSearchByIDV2Input.ScheduledSearchID, and is useful for accessing the field via an interface.
 func (v *__GetScheduledSearchByIDV2Input) GetScheduledSearchID() string { return v.ScheduledSearchID }
 
+// __GetScheduledSearchTriggerOnEmptyResultV3Input is used internally by genqlient
+type __GetScheduledSearchTriggerOnEmptyResultV3Input struct {
+	SearchDomainName  string `json:"SearchDomainName"`
+	ScheduledSearchID string `json:"ScheduledSearchID"`
+}
+
+// GetSearchDomainName returns __GetScheduledSearchTriggerOnEmptyResultV3Input.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__GetScheduledSearchTriggerOnEmptyResultV3Input) GetSearchDomainName() string {
+	return v.SearchDomainName
+}
+
+// GetScheduledSearchID returns __GetScheduledSearchTriggerOnEmptyResultV3Input.ScheduledSearchID, and is useful for accessing the field via an interface.
+func (v *__GetScheduledSearchTriggerOnEmptyResultV3Input) GetScheduledSearchID() string {
+	return v.ScheduledSearchID
+}
+
 // __GetSearchDomainInput is used internally by genqlient
 type __GetSearchDomainInput struct {
 	SearchDomainName string `json:"SearchDomainName"`
@@ -26699,6 +27134,88 @@ func (v *__UpdateScheduledSearchV2Input) GetLabels() []string { return v.Labels 
 
 // GetQueryOwnershipType returns __UpdateScheduledSearchV2Input.QueryOwnershipType, and is useful for accessing the field via an interface.
 func (v *__UpdateScheduledSearchV2Input) GetQueryOwnershipType() QueryOwnershipType {
+	return v.QueryOwnershipType
+}
+
+// __UpdateScheduledSearchV3Input is used internally by genqlient
+type __UpdateScheduledSearchV3Input struct {
+	SearchDomainName            string             `json:"SearchDomainName"`
+	ID                          string             `json:"ID"`
+	Name                        string             `json:"Name"`
+	Description                 *string            `json:"Description"`
+	QueryString                 string             `json:"QueryString"`
+	SearchIntervalSeconds       int64              `json:"SearchIntervalSeconds"`
+	SearchIntervalOffsetSeconds *int64             `json:"SearchIntervalOffsetSeconds"`
+	MaxWaitTimeSeconds          *int64             `json:"MaxWaitTimeSeconds"`
+	QueryTimestampType          QueryTimestampType `json:"QueryTimestampType"`
+	Schedule                    string             `json:"Schedule"`
+	TimeZone                    string             `json:"TimeZone"`
+	BackfillLimit               *int               `json:"BackfillLimit"`
+	Enabled                     bool               `json:"Enabled"`
+	TriggerOnEmptyResult        bool               `json:"TriggerOnEmptyResult"`
+	ActionIdsOrNames            []string           `json:"ActionIdsOrNames"`
+	Labels                      []string           `json:"Labels"`
+	QueryOwnershipType          QueryOwnershipType `json:"QueryOwnershipType"`
+}
+
+// GetSearchDomainName returns __UpdateScheduledSearchV3Input.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchDomainName() string { return v.SearchDomainName }
+
+// GetID returns __UpdateScheduledSearchV3Input.ID, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetID() string { return v.ID }
+
+// GetName returns __UpdateScheduledSearchV3Input.Name, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetName() string { return v.Name }
+
+// GetDescription returns __UpdateScheduledSearchV3Input.Description, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetDescription() *string { return v.Description }
+
+// GetQueryString returns __UpdateScheduledSearchV3Input.QueryString, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryString() string { return v.QueryString }
+
+// GetSearchIntervalSeconds returns __UpdateScheduledSearchV3Input.SearchIntervalSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchIntervalSeconds() int64 {
+	return v.SearchIntervalSeconds
+}
+
+// GetSearchIntervalOffsetSeconds returns __UpdateScheduledSearchV3Input.SearchIntervalOffsetSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchIntervalOffsetSeconds() *int64 {
+	return v.SearchIntervalOffsetSeconds
+}
+
+// GetMaxWaitTimeSeconds returns __UpdateScheduledSearchV3Input.MaxWaitTimeSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetMaxWaitTimeSeconds() *int64 { return v.MaxWaitTimeSeconds }
+
+// GetQueryTimestampType returns __UpdateScheduledSearchV3Input.QueryTimestampType, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryTimestampType() QueryTimestampType {
+	return v.QueryTimestampType
+}
+
+// GetSchedule returns __UpdateScheduledSearchV3Input.Schedule, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSchedule() string { return v.Schedule }
+
+// GetTimeZone returns __UpdateScheduledSearchV3Input.TimeZone, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetTimeZone() string { return v.TimeZone }
+
+// GetBackfillLimit returns __UpdateScheduledSearchV3Input.BackfillLimit, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetBackfillLimit() *int { return v.BackfillLimit }
+
+// GetEnabled returns __UpdateScheduledSearchV3Input.Enabled, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetEnabled() bool { return v.Enabled }
+
+// GetTriggerOnEmptyResult returns __UpdateScheduledSearchV3Input.TriggerOnEmptyResult, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetTriggerOnEmptyResult() bool {
+	return v.TriggerOnEmptyResult
+}
+
+// GetActionIdsOrNames returns __UpdateScheduledSearchV3Input.ActionIdsOrNames, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetActionIdsOrNames() []string { return v.ActionIdsOrNames }
+
+// GetLabels returns __UpdateScheduledSearchV3Input.Labels, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetLabels() []string { return v.Labels }
+
+// GetQueryOwnershipType returns __UpdateScheduledSearchV3Input.QueryOwnershipType, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryOwnershipType() QueryOwnershipType {
 	return v.QueryOwnershipType
 }
 
@@ -30437,6 +30954,49 @@ func GetScheduledSearchByIDV2(
 	return data_, err_
 }
 
+// The query executed by GetScheduledSearchTriggerOnEmptyResultV3.
+const GetScheduledSearchTriggerOnEmptyResultV3_Operation = `
+query GetScheduledSearchTriggerOnEmptyResultV3 ($SearchDomainName: String!, $ScheduledSearchID: String!) {
+	searchDomain(name: $SearchDomainName) {
+		__typename
+		scheduledSearch(id: $ScheduledSearchID) {
+			triggerOnEmptyResult
+		}
+	}
+}
+`
+
+// Reads triggerOnEmptyResult, which the CRD does not have, so updateScheduledSearchV3 (which requires
+// it) can send back the current value instead of resetting what was set in the LogScale UI. Kept out
+// of ScheduledSearchDetailsV2 because the field is missing in older LogScale versions that still use
+// that fragment (absent in the 1.174 schema, present in 1.204). Only used on versions with V3.
+func GetScheduledSearchTriggerOnEmptyResultV3(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+	ScheduledSearchID string,
+) (data_ *GetScheduledSearchTriggerOnEmptyResultV3Response, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetScheduledSearchTriggerOnEmptyResultV3",
+		Query:  GetScheduledSearchTriggerOnEmptyResultV3_Operation,
+		Variables: &__GetScheduledSearchTriggerOnEmptyResultV3Input{
+			SearchDomainName:  SearchDomainName,
+			ScheduledSearchID: ScheduledSearchID,
+		},
+	}
+
+	data_ = &GetScheduledSearchTriggerOnEmptyResultV3Response{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by GetSearchDomain.
 const GetSearchDomain_Operation = `
 query GetSearchDomain ($SearchDomainName: String!) {
@@ -33258,6 +33818,101 @@ func UpdateScheduledSearchV2(
 	}
 
 	data_ = &UpdateScheduledSearchV2Response{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by UpdateScheduledSearchV3.
+const UpdateScheduledSearchV3_Operation = `
+mutation UpdateScheduledSearchV3 ($SearchDomainName: String!, $ID: String!, $Name: String!, $Description: String, $QueryString: String!, $SearchIntervalSeconds: Long!, $SearchIntervalOffsetSeconds: Long, $MaxWaitTimeSeconds: Long, $QueryTimestampType: QueryTimestampType!, $Schedule: String!, $TimeZone: String!, $BackfillLimit: Int, $Enabled: Boolean!, $TriggerOnEmptyResult: Boolean!, $ActionIdsOrNames: [String!]!, $Labels: [String!]!, $QueryOwnershipType: QueryOwnershipType!) {
+	updateScheduledSearchV3(input: {viewName:$SearchDomainName,id:$ID,name:$Name,description:$Description,queryString:$QueryString,searchIntervalSeconds:$SearchIntervalSeconds,searchIntervalOffsetSeconds:$SearchIntervalOffsetSeconds,maxWaitTimeSeconds:$MaxWaitTimeSeconds,queryTimestampType:$QueryTimestampType,schedule:$Schedule,timeZone:$TimeZone,backfillLimit:$BackfillLimit,enabled:$Enabled,triggerOnEmptyResult:$TriggerOnEmptyResult,actionIdsOrNames:$ActionIdsOrNames,labels:$Labels,queryOwnershipType:$QueryOwnershipType}) {
+		... ScheduledSearchDetailsV2
+	}
+}
+fragment ScheduledSearchDetailsV2 on ScheduledSearch {
+	id
+	name
+	description
+	queryString
+	searchIntervalSeconds
+	searchIntervalOffsetSeconds
+	maxWaitTimeSeconds
+	timeZone
+	schedule
+	backfillLimitV2
+	queryTimestampType
+	enabled
+	labels
+	actionsV2 {
+		__typename
+		... ActionName
+	}
+	queryOwnership {
+		__typename
+		... QueryOwnership
+	}
+}
+fragment ActionName on Action {
+	name
+}
+fragment QueryOwnership on QueryOwnership {
+	__typename
+}
+`
+
+func UpdateScheduledSearchV3(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+	ID string,
+	Name string,
+	Description *string,
+	QueryString string,
+	SearchIntervalSeconds int64,
+	SearchIntervalOffsetSeconds *int64,
+	MaxWaitTimeSeconds *int64,
+	QueryTimestampType QueryTimestampType,
+	Schedule string,
+	TimeZone string,
+	BackfillLimit *int,
+	Enabled bool,
+	TriggerOnEmptyResult bool,
+	ActionIdsOrNames []string,
+	Labels []string,
+	QueryOwnershipType QueryOwnershipType,
+) (data_ *UpdateScheduledSearchV3Response, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateScheduledSearchV3",
+		Query:  UpdateScheduledSearchV3_Operation,
+		Variables: &__UpdateScheduledSearchV3Input{
+			SearchDomainName:            SearchDomainName,
+			ID:                          ID,
+			Name:                        Name,
+			Description:                 Description,
+			QueryString:                 QueryString,
+			SearchIntervalSeconds:       SearchIntervalSeconds,
+			SearchIntervalOffsetSeconds: SearchIntervalOffsetSeconds,
+			MaxWaitTimeSeconds:          MaxWaitTimeSeconds,
+			QueryTimestampType:          QueryTimestampType,
+			Schedule:                    Schedule,
+			TimeZone:                    TimeZone,
+			BackfillLimit:               BackfillLimit,
+			Enabled:                     Enabled,
+			TriggerOnEmptyResult:        TriggerOnEmptyResult,
+			ActionIdsOrNames:            ActionIdsOrNames,
+			Labels:                      Labels,
+			QueryOwnershipType:          QueryOwnershipType,
+		},
+	}
+
+	data_ = &UpdateScheduledSearchV3Response{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

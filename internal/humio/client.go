@@ -194,7 +194,9 @@ type ScheduledSearchClient interface {
 type ScheduledSearchClientV2 interface {
 	AddScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 	GetScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) (*humiographql.ScheduledSearchDetailsV2, error)
-	UpdateScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
+	// UpdateScheduledSearchV2 updates via updateScheduledSearchV3 when useV3 is set (LogScale removed
+	// updateScheduledSearchV2 between 1.246 and 1.252), and via updateScheduledSearchV2 otherwise.
+	UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, useV3 bool) error
 	DeleteScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 	ValidateActionsForScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 }
@@ -2450,7 +2452,9 @@ func (h *ClientConfig) GetFeatureFlags(ctx context.Context, client *humioapi.Cli
 	if err != nil {
 		return nil, err
 	}
-	featureFlagNames := make([]string, len(resp.GetFeatureFlags()))
+	// Preallocate capacity, not length: make with a length and then append left that many empty
+	// names at the front of the list (they showed up as ", , , ..." in the "not supported" error).
+	featureFlagNames := make([]string, 0, len(resp.GetFeatureFlags()))
 	for _, featureFlag := range resp.GetFeatureFlags() {
 		featureFlagNames = append(featureFlagNames, string(featureFlag.GetFlag()))
 	}
@@ -2668,7 +2672,7 @@ func (h *ClientConfig) UpdateScheduledSearch(ctx context.Context, client *humioa
 	return err
 }
 
-func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch) error {
+func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, useV3 bool) error {
 	err := validateSearchDomain(ctx, client, hss.Spec.ViewName)
 	if err != nil {
 		return fmt.Errorf("problem getting view for scheduled search: %w", err)
@@ -2686,6 +2690,38 @@ func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humi
 		maxWaitTimeSeconds = &hss.Spec.MaxWaitTimeSeconds
 	}
 	queryOwnershipType := humiographql.QueryOwnershipTypeOrganization
+	if useV3 {
+		// Not in the CRD, but updateScheduledSearchV3 requires it: send back what LogScale has (e.g. set
+		// in the UI) instead of resetting it.
+		current, err := humiographql.GetScheduledSearchTriggerOnEmptyResultV3(ctx, client, hss.Spec.ViewName, currentScheduledSearch.GetId())
+		if err != nil {
+			return fmt.Errorf("could not get triggerOnEmptyResult for scheduled search %q: %w", hss.Spec.Name, err)
+		}
+		currentTrigger := current.GetSearchDomain().GetScheduledSearch()
+		triggerOnEmptyResult := currentTrigger.GetTriggerOnEmptyResult()
+		_, err = humiographql.UpdateScheduledSearchV3(
+			ctx,
+			client,
+			hss.Spec.ViewName,
+			currentScheduledSearch.GetId(),
+			hss.Spec.Name,
+			&hss.Spec.Description,
+			hss.Spec.QueryString,
+			hss.Spec.SearchIntervalSeconds,
+			hss.Spec.SearchIntervalOffsetSeconds,
+			maxWaitTimeSeconds,
+			hss.Spec.QueryTimestampType,
+			hss.Spec.Schedule,
+			hss.Spec.TimeZone,
+			hss.Spec.BackfillLimit,
+			hss.Spec.Enabled,
+			triggerOnEmptyResult,
+			hss.Spec.Actions,
+			helpers.EmptySliceIfNil(hss.Spec.Labels),
+			queryOwnershipType,
+		)
+		return err
+	}
 	_, err = humiographql.UpdateScheduledSearchV2(
 		ctx,
 		client,

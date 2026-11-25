@@ -314,6 +314,11 @@ var _ = SynchronizedBeforeSuite(func() {
 	logf.SetLogger(log)
 
 	By("bootstrapping test environment for all processes")
+	// Keep this suite on a 1s poll in every mode. The faster envtest poll (see suite.TestInterval)
+	// makes the EventForwarder "block rename without annotation" spec fail in full randomized runs:
+	// earlier specs finish sooner and expose a controller status-update race (docs/CI-fixes.MD,
+	// follow-ups). Lift this once that race is fixed.
+	suite.TestInterval = time.Second
 	useExistingCluster := true
 	processID := GinkgoParallelProcess()
 
@@ -623,6 +628,9 @@ var _ = ReportAfterSuite("HumioCluster Controller Suite", func(suiteReport ginkg
 })
 
 var _ = ReportAfterEach(func(specReport ginkgotypes.SpecReport) {
+	if !suite.PrintReportAfterEach(specReport) {
+		return
+	}
 	testRunID := fmt.Sprintf("ReportAfterEach-%s", kubernetes.RandomString())
 
 	// Don't print CapturedGinkgoWriterOutput and CapturedStdOutErr for now as they end up being logged 3 times.
@@ -652,12 +660,19 @@ func cleanupK8sResource(c client.Client, obj client.Object, timeout time.Duratio
 	}
 	key := client.ObjectKeyFromObject(obj)
 	fresh := obj.DeepCopyObject().(client.Object)
+	// Check once right away: a ticker's first tick only arrives after a full interval.
+	if k8serrors.IsNotFound(c.Get(cleanupCtx, key, fresh)) {
+		return
+	}
 	deadline := time.After(timeout)
 	ticker := time.NewTicker(suite.TestInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-deadline:
+			// Surface the stall instead of failing silently: a spec that always hits this wastes
+			// the full timeout and usually means deletion is blocked (e.g. allowDataDeletion=false).
+			_, _ = fmt.Fprintf(GinkgoWriter, "WARNING: cleanup of %T %s did not complete within %s\n", obj, key, timeout)
 			return
 		case <-ticker.C:
 			if k8serrors.IsNotFound(c.Get(cleanupCtx, key, fresh)) {

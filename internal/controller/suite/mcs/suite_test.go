@@ -58,6 +58,7 @@ import (
 
 var k8sClient client.Client
 var testEnv *envtest.Environment
+var managerCancel context.CancelFunc
 var k8sManager ctrl.Manager
 var testHumioClient humio.Client
 var testTimeout time.Duration
@@ -162,8 +163,13 @@ var _ = BeforeSuite(func() {
 	}).SetupWithManager(k8sManager)
 	Expect(err).NotTo(HaveOccurred())
 
+	// A cancellable context lets AfterSuite stop the manager before envtest shuts down. Otherwise
+	// testEnv.Stop() waits out the full control-plane stop timeout (20s) while watches are open.
+	var managerCtx context.Context
+	managerCtx, managerCancel = context.WithCancel(ctrl.SetupSignalHandler())
 	go func() {
-		err = k8sManager.Start(ctrl.SetupSignalHandler())
+		defer GinkgoRecover()
+		err := k8sManager.Start(managerCtx)
 		Expect(err).NotTo(HaveOccurred())
 	}()
 
@@ -202,6 +208,9 @@ var _ = AfterSuite(func() {
 		)
 		Expect(err).ToNot(HaveOccurred())
 	}
+	if managerCancel != nil {
+		managerCancel()
+	}
 	By("Tearing down the test environment")
 	_ = testEnv.Stop()
 })
@@ -231,6 +240,9 @@ var _ = ReportAfterSuite("HumioCluster Controller Suite", func(suiteReport ginkg
 })
 
 var _ = ReportAfterEach(func(specReport ginkgotypes.SpecReport) {
+	if !suite.PrintReportAfterEach(specReport) {
+		return
+	}
 	testRunID := fmt.Sprintf("ReportAfterEach-%s", kubernetes.RandomString())
 
 	// Don't print CapturedGinkgoWriterOutput and CapturedStdOutErr for now as they end up being logged 3 times.

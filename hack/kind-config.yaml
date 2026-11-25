@@ -1,13 +1,9 @@
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
+  # The apiserver used to run at v=10 (most verbose). Nothing reads those logs, and at that level
+  # they cost control-plane CPU and are shipped by fluent-bit. Add it back here only to debug.
   - role: control-plane
-    kubeadmConfigPatches:
-    - |
-      kind: ClusterConfiguration
-      apiServer:
-        extraArgs:
-          v: "10"
   - role: worker
     labels:
       "topology.kubernetes.io/zone": "us-west-2a"

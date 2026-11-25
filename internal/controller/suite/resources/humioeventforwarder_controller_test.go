@@ -709,8 +709,13 @@ var _ = Describe("HumioEventForwarder Controller", Label("envtest", "dummy", "re
 				},
 			}
 			suite.UsingClusterBy(clusterKey.Name, "Creating different namespace for secret")
-			Expect(k8sClient.Create(ctx, ns)).Should(Succeed())
-			DeferCleanup(func() { cleanupK8sResource(k8sClient, ns, testTimeout) })
+			if err := k8sClient.Create(ctx, ns); err != nil && !k8serrors.IsAlreadyExists(err) {
+				Expect(err).Should(Succeed())
+			}
+			// Delete without waiting: envtest runs no namespace controller, so the namespace never
+			// leaves Terminating there, and waiting for it stalled this spec for the full 30s cleanup
+			// timeout. Nothing after this spec depends on the namespace being gone.
+			DeferCleanup(func() { _ = k8sClient.Delete(context.Background(), ns) })
 
 			secretKey := types.NamespacedName{
 				Name:      fmt.Sprintf("cross-ns-kafka-secret-%d", GinkgoParallelProcess()),
@@ -1175,17 +1180,7 @@ var _ = Describe("HumioEventForwarder Controller", Label("envtest", "dummy", "re
 				Expect(k8sClient.Create(ctx, toCreate)).Should(Succeed())
 				DeferCleanup(func() { cleanupK8sResource(k8sClient, toCreate, testTimeout) })
 
-				Eventually(func() string {
-					fresh := &humiov1alpha1.HumioEventForwarder{}
-					if err := k8sClient.Get(ctx, key, fresh); err != nil {
-						return ""
-					}
-					condition := meta.FindStatusCondition(fresh.Status.Conditions, humiov1alpha1.EventForwarderConditionTypeReady)
-					if condition != nil {
-						return string(condition.Status)
-					}
-					return ""
-				}, testTimeout, suite.TestInterval).Should(Equal(string(metav1.ConditionTrue)))
+				waitForEventForwarderSynced(ctx, key, toCreate.Spec.Name)
 
 				suite.UsingClusterBy(clusterKey.Name, "HumioEventForwarder: Attempting rename without annotation")
 				Eventually(func() error {
@@ -1251,17 +1246,7 @@ var _ = Describe("HumioEventForwarder Controller", Label("envtest", "dummy", "re
 				Expect(k8sClient.Create(ctx, toCreate)).Should(Succeed())
 				DeferCleanup(func() { cleanupK8sResource(k8sClient, toCreate, testTimeout) })
 
-				Eventually(func() string {
-					fresh := &humiov1alpha1.HumioEventForwarder{}
-					if err := k8sClient.Get(ctx, key, fresh); err != nil {
-						return ""
-					}
-					condition := meta.FindStatusCondition(fresh.Status.Conditions, humiov1alpha1.EventForwarderConditionTypeReady)
-					if condition != nil {
-						return string(condition.Status)
-					}
-					return ""
-				}, testTimeout, suite.TestInterval).Should(Equal(string(metav1.ConditionTrue)))
+				waitForEventForwarderSynced(ctx, key, toCreate.Spec.Name)
 
 				suite.UsingClusterBy(clusterKey.Name, "HumioEventForwarder: Adding allow-rename annotation and renaming")
 				Eventually(func() error {
@@ -1303,3 +1288,18 @@ var _ = Describe("HumioEventForwarder Controller", Label("envtest", "dummy", "re
 		})
 	})
 })
+
+// waitForEventForwarderSynced waits until the forwarder is Ready and the controller has recorded
+// syncedName as its last synced name. Rename detection compares Spec.Name with
+// Status.LastSyncedName, so a rename only counts once LastSyncedName holds the original name, which
+// Ready=True alone does not guarantee. A related controller race is still open (docs/CI-fixes.MD).
+func waitForEventForwarderSynced(ctx context.Context, key types.NamespacedName, syncedName string) {
+	Eventually(func(g Gomega) {
+		fresh := &humiov1alpha1.HumioEventForwarder{}
+		g.Expect(k8sClient.Get(ctx, key, fresh)).To(Succeed())
+		condition := meta.FindStatusCondition(fresh.Status.Conditions, humiov1alpha1.EventForwarderConditionTypeReady)
+		g.Expect(condition).NotTo(BeNil())
+		g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		g.Expect(fresh.Status.LastSyncedName).To(Equal(syncedName))
+	}, testTimeout, suite.TestInterval).Should(Succeed())
+}

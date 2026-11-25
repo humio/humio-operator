@@ -233,7 +233,9 @@ preload_container_images() {
   fi
 
   # Preload image we will run e2e tests from within
-  $docker build --no-cache --pull -t testcontainer -f test.Dockerfile .
+  # No --no-cache: test.Dockerfile downloads modules in their own layer (keyed on go.mod/go.sum), so
+  # unchanged dependencies are reused instead of downloaded and compiled on every run.
+  $docker build --pull -t testcontainer -f test.Dockerfile .
   $kind load docker-image testcontainer
 }
 

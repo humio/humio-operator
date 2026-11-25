@@ -79,6 +79,7 @@ $kubectl apply --server-side=true -k config/rbac/
 $kubectl run test-pod --env="HUMIO_E2E_LICENSE=$humio_e2e_license" --env="GINKGO_NODES=$ginkgo_nodes" --env="GINKGO_FOCUS=${GINKGO_FOCUS:-}" --env="DOCKER_USERNAME=$docker_username" \
   --env="DOCKER_PASSWORD=$docker_password" --env="USE_CERTMANAGER=$use_certmanager" --env="PRESERVE_KIND_CLUSTER=$preserve_kind_cluster" \
   --env="HUMIO_OPERATOR_DEFAULT_HUMIO_CORE_IMAGE=$humio_operator_default_humio_core_image" --env="SUITE=${SUITE:-}" \
+  --env="GINKGO_TIMEOUT=${GINKGO_TIMEOUT:-240m}" --env="GINKGO_FLAKE_ATTEMPTS=${GINKGO_FLAKE_ATTEMPTS:-2}" --env="GINKGO_POLL_PROGRESS_AFTER=${GINKGO_POLL_PROGRESS_AFTER:-10m}" \
   --labels="app=humio-operator,app.kubernetes.io/instance=humio-operator,app.kubernetes.io/component=webhook" \
   --restart=Never --image=testcontainer --image-pull-policy=Never -- sleep 86400
 while [[ $($kubectl get pods test-pod -o 'jsonpath={..status.conditions[?(@.type=="Ready")].status}') != "True" ]]; do echo "waiting for pod" ; $kubectl describe pod test-pod ; sleep 1 ; done

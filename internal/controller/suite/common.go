@@ -32,6 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	. "github.com/onsi/ginkgo/v2"
+	ginkgotypes "github.com/onsi/ginkgo/v2/types"
 	. "github.com/onsi/gomega"
 )
 
@@ -50,9 +51,33 @@ const (
 	bootstrapTokenHashedSecretKey = "hashedToken"
 )
 
-const TestInterval = time.Second * 1
+// TestInterval is the polling interval for Eventually/Consistently. Envtest has no real kubelet or
+// LogScale behind it, so state changes land within one reconcile and a 1s poll mostly adds idle
+// time to every wait. Kind runs keep 1s: each poll there can hit the real LogScale API.
+var TestInterval = testInterval()
+
+func testInterval() time.Duration {
+	if helpers.UseEnvtest() {
+		return 250 * time.Millisecond
+	}
+	return time.Second
+}
+
+// DeletionBlockedWindow is how long the AllowDataDeletion specs watch a resource to confirm its
+// deletion stays blocked. Deleting a resource whose finalizer must block triggers an immediate
+// reconcile that errors and retries with backoff, so a few seconds already covers several attempts.
+const DeletionBlockedWindow = 3 * time.Second
+
 const DefaultTestTimeout = time.Second * 30 // Standard timeout used throughout the tests
 const HumioPdfRenderServiceContainerName = "humio-pdf-render-service"
+
+// PrintReportAfterEach reports whether ReportAfterEach should print this spec's JSON report.
+// ReportAfterSuite prints every spec's report again at the end, so printing passing specs here too
+// doubled the log volume. Failed specs still print right away so they show up while the run is
+// going. Set E2E_REPORT_EVERY_SPEC=true to print every spec, as before.
+func PrintReportAfterEach(specReport ginkgotypes.SpecReport) bool {
+	return specReport.Failed() || os.Getenv("E2E_REPORT_EVERY_SPEC") == "true"
+}
 
 func UsingClusterBy(cluster, text string, callbacks ...func()) {
 	timestamp := time.Now().Format(time.RFC3339Nano)
@@ -187,7 +212,9 @@ func CleanupCluster(ctx context.Context, k8sClient client.Client, hc *humiov1alp
 
 	UsingClusterBy(cluster.Name, "Cleaning up any secrets for the cluster")
 	var allSecrets corev1.SecretList
-	Expect(k8sClient.List(ctx, &allSecrets)).To(Succeed())
+	// Scope to the cluster's namespace: matching by name alone would delete same-named secrets that
+	// belong to clusters of other parallel test processes.
+	Expect(k8sClient.List(ctx, &allSecrets, client.InNamespace(cluster.Namespace))).To(Succeed())
 	for idx, secret := range allSecrets.Items {
 		if secret.Type == corev1.SecretTypeServiceAccountToken {
 			// Secrets holding service account tokens are automatically GC'ed when the ServiceAccount goes away.
@@ -259,14 +286,36 @@ func CleanupBootstrapToken(ctx context.Context, k8sClient client.Client, hbt *hu
 	}
 }
 
+// SingleBrokerKafkaEnvVars returns the LogScale settings needed to start against the e2e Kafka,
+// which runs a single broker (hack/functions.sh). Current LogScale versions create their Kafka
+// topics with replication factor 3 by default and exit at startup with
+// "InvalidReplicationFactorException: Replication factor: 3 larger than available brokers: 1".
+// hack/run-bootstrap-token-test.sh sets the same values for the same reason. They are part of the
+// base spec; specs that set their own env list should build on BasicHumioEnvVars, which includes them.
+func SingleBrokerKafkaEnvVars() []corev1.EnvVar {
+	return []corev1.EnvVar{
+		{Name: "INGEST_QUEUE_INITIAL_REPLICATION_FACTOR", Value: "1"},
+		{Name: "CHATTER_INITIAL_REPLICATION_FACTOR", Value: "1"},
+		{Name: "GLOBAL_INITIAL_REPLICATION_FACTOR", Value: "1"},
+	}
+}
+
+// BasicHumioEnvVars returns a copy of the environment the basic test cluster spec gives LogScale.
+// Specs that set their own EnvironmentVariables or CommonEnvironmentVariables should build on it
+// (e.g. append([]corev1.EnvVar{myVar}, BasicHumioEnvVars(key)...)) instead of copying a hand-written
+// list: copies drifted from the base spec and left out settings real LogScale needs to start
+// (heap size, Kafka replication factors), so those clusters never came up in real mode.
+func BasicHumioEnvVars(key types.NamespacedName) []corev1.EnvVar {
+	return ConstructBasicNodeSpecForHumioCluster(key).EnvironmentVariables
+}
+
 func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alpha1.HumioNodeConfig {
 	storageClassNameStandard := "standard"
 	userID := int64(65534)
 
 	nodeSpec := humiov1alpha1.HumioNodeConfig{
-		Image:             versions.DefaultHumioImageVersion(),
-		ExtraKafkaConfigs: "security.protocol=PLAINTEXT",
-		NodeCount:         ptr.To(int32(1)),
+		Image:     versions.DefaultHumioImageVersion(),
+		NodeCount: ptr.To(int32(1)),
 		// Affinity needs to be overridden to exclude default value for kubernetes.io/arch to allow running local tests
 		// on ARM-based machines without getting pods stuck in "Pending" due to no nodes matching the affinity rules.
 		Affinity: corev1.Affinity{
@@ -288,7 +337,7 @@ func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alph
 				},
 			},
 		},
-		EnvironmentVariables: []corev1.EnvVar{
+		EnvironmentVariables: append([]corev1.EnvVar{
 			{
 				Name:  "KAFKA_SERVERS",
 				Value: "humio-cp-kafka-0.humio-cp-kafka-headless.default:9092",
@@ -296,6 +345,11 @@ func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alph
 			{
 				Name:  "HUMIO_KAFKA_TOPIC_PREFIX",
 				Value: key.Name,
+			},
+			{
+				// extraKafkaConfigs is rejected for LogScale 1.225.0+, so Kafka client properties are set through env vars.
+				Name:  "KAFKA_COMMON_SECURITY_PROTOCOL",
+				Value: "PLAINTEXT",
 			},
 			{
 				Name:  "AUTHENTICATION_METHOD",
@@ -325,7 +379,7 @@ func ConstructBasicNodeSpecForHumioCluster(key types.NamespacedName) humiov1alph
 				Name:  "IP_FILTER_ACTIONS",
 				Value: "allow all",
 			},
-		},
+		}, SingleBrokerKafkaEnvVars()...),
 		DataVolumePersistentVolumeClaimSpecTemplate: corev1.PersistentVolumeClaimSpec{
 			AccessModes: []corev1.PersistentVolumeAccessMode{
 				corev1.ReadWriteOnce,
@@ -459,6 +513,15 @@ func CreateAndBootstrapCluster(ctx context.Context, k8sClient client.Client, hum
 
 	UsingClusterBy(key.Name, "Creating HumioCluster resource")
 	Expect(k8sClient.Create(ctx, cluster)).Should(Succeed())
+	// Callers register `defer CleanupCluster(...)` only after this function returns, so a failure
+	// during bootstrap used to leave the cluster (and its real LogScale pods) running for the rest of
+	// the run, and a --flake-attempts retry then failed on AlreadyExists. Clean up on failure only:
+	// passing specs keep their existing cleanup, and suite-level shared clusters stay intact.
+	DeferCleanup(func(ctx SpecContext) {
+		if CurrentSpecReport().Failed() {
+			CleanupCluster(ctx, k8sClient, cluster)
+		}
+	})
 	if expectedState != humiov1alpha1.HumioClusterStateRunning {
 		// Bail out if this is a test that doesn't expect the cluster to be running
 		return
@@ -579,6 +642,17 @@ func verifyReplicationFactorEnvironmentVariables(ctx context.Context, k8sClient 
 	}
 }
 
+// pendingPods returns the pods that are not Running yet, so already-Running pods are not rewritten.
+func pendingPods(pods []corev1.Pod) []corev1.Pod {
+	var pending []corev1.Pod
+	for _, pod := range pods {
+		if pod.Status.Phase != corev1.PodRunning {
+			pending = append(pending, pod)
+		}
+	}
+	return pending
+}
+
 func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, key types.NamespacedName, cluster *humiov1alpha1.HumioCluster, testTimeout time.Duration) {
 	Expect(k8sClient.Get(ctx, key, cluster)).Should(Succeed())
 	Eventually(func() map[corev1.PodPhase]int {
@@ -591,6 +665,10 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 			return map[corev1.PodPhase]int{}
 		}
 		Expect(updatedClusterPods).To(HaveLen(int(*cluster.Spec.NodeCount)))
+		// Envtest has no kubelet. The earlier bootstrap waits mark pods Running only while they poll,
+		// and they stop once the cluster reports Running, so a pod created after their last poll
+		// would stay Pending here. Keep marking. No-op outside envtest.
+		_ = MarkPodsAsRunningIfUsingEnvtest(ctx, k8sClient, pendingPods(updatedClusterPods), key.Name)
 
 		for _, pod := range updatedClusterPods {
 			phaseToCount[pod.Status.Phase] += 1
@@ -611,6 +689,7 @@ func verifyNumPodsPodPhaseRunning(ctx context.Context, k8sClient client.Client, 
 				return map[corev1.PodPhase]int{}
 			}
 			Expect(updatedClusterPods).To(HaveLen(int(*cluster.Spec.NodePools[idx].HumioNodeConfig.NodeCount)))
+			_ = MarkPodsAsRunningIfUsingEnvtest(ctx, k8sClient, pendingPods(updatedClusterPods), key.Name)
 
 			for _, pod := range updatedClusterPods {
 				phaseToCount[pod.Status.Phase] += 1

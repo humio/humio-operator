@@ -15,4 +15,8 @@ else
 fi
 
 # We skip the helpers package as those tests assumes the environment variable USE_CERT_MANAGER is not set.
-DUMMY_LOGSCALE_IMAGE=true ginkgo run --label-filter=dummy -timeout 90m -procs=1 --no-color --skip-package helpers --skip-package pfdrenderservice -v -progress "$target" | tee /proc/1/fd/1
+# Parallel processes are opt-in: procs was pinned to 1 in 2097215f (it previously used GINKGO_NODES).
+# Dummy pods are light, so DUMMY_GINKGO_PROCS>1 is the cheapest speed-up once it is proven stable.
+declare -r dummy_procs=${DUMMY_GINKGO_PROCS:-1}
+
+DUMMY_LOGSCALE_IMAGE=true ginkgo run --label-filter=dummy -timeout 90m -procs="$dummy_procs" --no-color --skip-package helpers --skip-package pfdrenderservice -v -progress "$target" | tee /proc/1/fd/1

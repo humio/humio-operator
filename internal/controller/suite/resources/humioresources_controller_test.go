@@ -565,7 +565,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedToken)
 				return err == nil && fetchedToken.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Verify finalizer still present (blocked)
 			Expect(fetchedToken.GetFinalizers()).To(ContainElement(controller.HumioFinalizer))
@@ -1102,7 +1102,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, viewKey, fetchedView)
 				return err == nil && fetchedView.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Verify finalizer still present (blocked)
 			Expect(fetchedView.GetFinalizers()).To(ContainElement(controller.HumioFinalizer))
@@ -1499,7 +1499,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedParser)
 				return err == nil && fetchedParser.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Verify finalizer still present (blocked)
 			Expect(fetchedParser.GetFinalizers()).To(ContainElement(controller.HumioFinalizer))
@@ -4095,7 +4095,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedAction)
 				return err == nil && fetchedAction.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Cleanup: Remove the stuck resource by removing its finalizer
 			suite.UsingClusterBy(clusterKey.Name, "HumioAction AllowDataDeletion: Cleaning up stuck resource")
@@ -4612,7 +4612,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedAlert)
 				return err == nil && fetchedAlert.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Cleanup: Remove the stuck resource by removing its finalizer
 			suite.UsingClusterBy(clusterKey.Name, "HumioAlert AllowDataDeletion: Cleaning up stuck resource")
@@ -5102,7 +5102,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedAlert)
 				return err == nil && fetchedAlert.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Cleanup: Remove the stuck resource by removing its finalizer
 			suite.UsingClusterBy(clusterKey.Name, "HumioFilterAlert AllowDataDeletion: Cleaning up stuck resource")
@@ -5168,10 +5168,13 @@ var _ = Describe("Humio Resources Controllers", func() {
 		It("HumioFeatureFlag: Should enable and disable feature successfully", func() {
 			ctx := context.Background()
 			key := types.NamespacedName{
-				Name:      "array-functions",
+				Name:      "fleet-collector-metrics",
 				Namespace: clusterKey.Namespace,
 			}
 
+			// ArrayFunctions is no longer a toggleable feature flag in current LogScale (it is absent
+			// from the featureFlags query in 1.258), so the operator rejects it with ConfigError. Use a
+			// flag that both current LogScale and the mock client list as supported.
 			toSetFeatureFlag := &humiov1alpha1.HumioFeatureFlag{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      key.Name,
@@ -5179,7 +5182,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 				},
 				Spec: humiov1alpha1.HumioFeatureFlagSpec{
 					ManagedClusterName: clusterKey.Name,
-					Name:               "ArrayFunctions",
+					Name:               "FleetCollectorMetrics",
 				},
 			}
 
@@ -5716,7 +5719,7 @@ var _ = Describe("Humio Resources Controllers", func() {
 			Consistently(func() bool {
 				err := k8sClient.Get(ctx, key, fetchedAlert)
 				return err == nil && fetchedAlert.GetDeletionTimestamp() != nil
-			}, "10s", suite.TestInterval).Should(BeTrue())
+			}, suite.DeletionBlockedWindow, suite.TestInterval).Should(BeTrue())
 
 			// Cleanup: Remove the stuck resource by removing its finalizer
 			suite.UsingClusterBy(clusterKey.Name, "HumioAggregateAlert AllowDataDeletion: Cleaning up stuck resource")

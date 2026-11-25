@@ -9,7 +9,11 @@ source hack/functions.sh
 LOG_WATCHER_PID=$!
 
 # Build ginkgo flags
-GINKGO_FLAGS="--label-filter=real --timeout 240m --procs=${GINKGO_NODES} --no-color --skip-package helpers --flake-attempts=2 -v"
+# GINKGO_TIMEOUT should sit below the Jenkins job timeout: when ginkgo hits its own timeout it
+# prints which spec is stuck and where, while a job killed by Jenkins leaves no such report.
+# --poll-progress-after prints a progress report (current step + goroutines) for any spec that
+# runs longer than that, so a hang is visible long before the timeout.
+GINKGO_FLAGS="--label-filter=real --timeout ${GINKGO_TIMEOUT:-240m} --procs=${GINKGO_NODES} --no-color --skip-package helpers --flake-attempts=${GINKGO_FLAKE_ATTEMPTS:-2} --poll-progress-after=${GINKGO_POLL_PROGRESS_AFTER:-10m} --poll-progress-interval=5m -v"
 
 # Add focus filter if specified
 if [ -n "$GINKGO_FOCUS" ]; then

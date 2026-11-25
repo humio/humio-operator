@@ -76,6 +76,50 @@ mutation UpdateScheduledSearchV2(
     }
 }
 
+mutation UpdateScheduledSearchV3(
+    $SearchDomainName: String!
+    $ID: String!
+    $Name: String!
+    $Description: String
+    $QueryString: String!
+    $SearchIntervalSeconds: Long!  
+    $SearchIntervalOffsetSeconds: Long
+    $MaxWaitTimeSeconds: Long
+    $QueryTimestampType: QueryTimestampType!
+    $Schedule: String!
+    $TimeZone: String!
+    $BackfillLimit: Int
+    $Enabled: Boolean!
+    $TriggerOnEmptyResult: Boolean!
+    $ActionIdsOrNames: [String!]!
+    $Labels: [String!]!
+    $QueryOwnershipType: QueryOwnershipType!
+) {
+    # updateScheduledSearchV2 was removed from LogScale between 1.246 and 1.252; V3 (present since at
+    # least 1.204) adds triggerOnEmptyResult. UpdateScheduledSearchV2 above is kept for older versions.
+    updateScheduledSearchV3(input: {
+        viewName: $SearchDomainName
+        id: $ID
+        name: $Name
+        description: $Description
+        queryString: $QueryString
+        searchIntervalSeconds: $SearchIntervalSeconds
+        searchIntervalOffsetSeconds: $SearchIntervalOffsetSeconds
+        maxWaitTimeSeconds: $MaxWaitTimeSeconds
+        queryTimestampType: $QueryTimestampType
+        schedule: $Schedule
+        timeZone: $TimeZone
+        backfillLimit: $BackfillLimit
+        enabled: $Enabled
+        triggerOnEmptyResult: $TriggerOnEmptyResult
+        actionIdsOrNames: $ActionIdsOrNames
+        labels: $Labels
+        queryOwnershipType: $QueryOwnershipType
+    }) {
+        ...ScheduledSearchDetailsV2
+    }
+}
+
 mutation CreateScheduledSearchV2(
     $SearchDomainName: String!
     $Name: String!
@@ -135,6 +179,25 @@ query GetScheduledSearchByIDV2(
             id: $ScheduledSearchID
         ) {
             ...ScheduledSearchDetailsV2
+        }
+    }
+}
+
+# Reads triggerOnEmptyResult, which the CRD does not have, so updateScheduledSearchV3 (which requires
+# it) can send back the current value instead of resetting what was set in the LogScale UI. Kept out
+# of ScheduledSearchDetailsV2 because the field is missing in older LogScale versions that still use
+# that fragment (absent in the 1.174 schema, present in 1.204). Only used on versions with V3.
+query GetScheduledSearchTriggerOnEmptyResultV3(
+    $SearchDomainName: String!
+    $ScheduledSearchID: String!
+) {
+    searchDomain(
+        name: $SearchDomainName
+    ) {
+        scheduledSearch(
+            id: $ScheduledSearchID
+        ) {
+            triggerOnEmptyResult
         }
     }
 }
