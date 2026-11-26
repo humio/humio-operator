@@ -80,8 +80,14 @@ func newReplaceUIDTest(podUID types.UID, ready bool) replaceUIDTest {
 		Name: HumioContainerName,
 		Env:  []corev1.EnvVar{{Name: EnvVarNodeRoles, Value: "all"}},
 	}}
-	// A pod joins on ContainersReady. Ready waits for the join when the pod has a readiness gate.
+	// A pod joins on ContainersReady. Ready waits for the join when the pod has a readiness gate. This
+	// pod has no gate. With ready true, the kubelet has already marked it Ready.
 	pod.Status.Conditions = gatedJoinTestPod(false, ready, false).Status.Conditions
+	if ready {
+		// A fake client runs no kubelet, so the test sets Ready. The pool is released only on Ready.
+		pod.Status.Conditions = append(pod.Status.Conditions,
+			corev1.PodCondition{Type: corev1.PodReady, Status: corev1.ConditionTrue})
+	}
 
 	return replaceUIDTest{hc: hc, hn: hn, pod: pod}
 }
@@ -123,6 +129,24 @@ func (tt replaceUIDTest) withRequestForTheOldPod() replaceUIDTest {
 	return tt
 }
 
+// joinedButNotReady leaves the pod as the HumioNode leaves it when it joins: the join gate, and the join
+// condition written. The kubelet has not yet set Ready true. With readyEntry false the pod has no Ready
+// condition at all, which is the state before the kubelet first writes it.
+func (tt replaceUIDTest) joinedButNotReady(readyEntry bool) replaceUIDTest {
+	tt.pod.Spec.ReadinessGates = []corev1.PodReadinessGate{{ConditionType: HumioNodeJoinedPodCondition}}
+	conditions := []corev1.PodCondition{{Type: HumioNodeJoinedPodCondition, Status: corev1.ConditionTrue}}
+	for _, cond := range tt.pod.Status.Conditions {
+		if cond.Type != corev1.PodReady {
+			conditions = append(conditions, cond)
+		}
+	}
+	if readyEntry {
+		conditions = append(conditions, corev1.PodCondition{Type: corev1.PodReady, Status: corev1.ConditionFalse})
+	}
+	tt.pod.Status.Conditions = conditions
+	return tt
+}
+
 // TestReplacementKeepsANewPodThatReusesTheOldName covers the loop itself. The request names the pod
 // with UID oldPodUID, and the new pod has the same name and another UID. The node must keep the new
 // pod, and end the replacement once that pod is ready.
@@ -149,6 +173,26 @@ func TestReplacementKeepsANewPodThatReusesTheOldName(t *testing.T) {
 			"the pool stays held until the new pod is ready")
 		assert.Equal(t, string(oldPodUID), stored.Annotations[ReplacePodUIDAnnotation])
 	})
+
+	for _, tc := range []struct {
+		name       string
+		readyEntry bool
+	}{
+		{name: "the new pod has joined but is not Ready, so the pool stays held", readyEntry: true},
+		{name: "the new pod has joined and has no Ready condition yet, so the pool stays held", readyEntry: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := newReplaceUIDTest(newPodUID, true).withRequestForTheOldPod().joinedButNotReady(tc.readyEntry)
+			tt.hn.Status.Phase = humiov1alpha1.HumioNodePhaseReplacing
+
+			stored, podKept := tt.reconcileOnce(t, interceptor.Funcs{})
+
+			assert.True(t, podKept)
+			assert.Equal(t, humiov1alpha1.HumioNodePhaseActive, stored.Status.Phase)
+			assert.Equal(t, repairTestPodName, stored.Annotations[ReplacePodAnnotation],
+				"releasing now lets the next node of the pool be taken down while this pod is still out of the Service")
+		})
+	}
 
 	t.Run("the requested UID is the pod's own, so the pod is the old one and goes", func(t *testing.T) {
 		tt := newReplaceUIDTest(oldPodUID, true).withRequestForTheOldPod()

@@ -52,7 +52,7 @@ const ForceFinalizerAnnotationValue = "true"
 // writes the annotation first, so a phase check misses the gap and starts one replacement too many.
 //
 // The owning HumioNode removes the annotation, after the named pod has gone and its replacement is
-// Active. A replacement that never starts keeps the annotation and uses one of the maxUnavailable
+// Ready. A replacement that never starts keeps the annotation and uses one of the maxUnavailable
 // slots of the pool. To end such a replacement, remove the annotation by hand.
 const ReplacePodAnnotation = "humio.com/replace-pod"
 
