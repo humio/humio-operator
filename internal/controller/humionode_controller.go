@@ -216,13 +216,11 @@ func (r *HumioNodeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 // releaseFinishedReplacement ends this node's replacement, and reports whether it did. Reconcile must
 // then return at once, because the Update here has changed the local copy.
 //
-// A replacement is finished when the old pod is gone and the new pod is Active. Clear the annotation
-// earlier and the next node of the pool starts while this one is still starting.
-// A replacement that never becomes Active keeps the annotation and uses one slot of the pool.
+// A replacement that never finishes keeps the annotation and uses one slot of the pool.
 // Remove the annotation by hand to end it.
 func (r *HumioNodeReconciler) releaseFinishedReplacement(ctx context.Context, hn *humiov1alpha1.HumioNode,
 	pod *corev1.Pod, phase humiov1alpha1.HumioNodePhase, grantedPodName string) (bool, error) {
-	if grantedPodName == "" || !replacedPodIsGone(hn, pod, grantedPodName) || phase != humiov1alpha1.HumioNodePhaseActive {
+	if !replacementIsFinished(hn, pod, phase, grantedPodName) {
 		return false, nil
 	}
 	r.Log.Info("replacement is ready, so this node releases the pool",
@@ -233,6 +231,20 @@ func (r *HumioNodeReconciler) releaseFinishedReplacement(ctx context.Context, hn
 		return false, fmt.Errorf("clearing the replacement request on HumioNode %s: %w", hn.Name, err)
 	}
 	return true, nil
+}
+
+// replacementIsFinished reports whether this node's granted replacement is over: the old pod is gone,
+// and the new pod is Active and Ready.
+//
+// Active is not enough: it comes when the join condition is written, and the kubelet marks the pod
+// Ready a few seconds later. Release in that gap and the next node of the pool is taken down while
+// this one is still out of the Service.
+func replacementIsFinished(hn *humiov1alpha1.HumioNode, pod *corev1.Pod, phase humiov1alpha1.HumioNodePhase,
+	grantedPodName string) bool {
+	return grantedPodName != "" &&
+		replacedPodIsGone(hn, pod, grantedPodName) &&
+		phase == humiov1alpha1.HumioNodePhaseActive &&
+		podReady(pod)
 }
 
 // rememberClaim stores the claim the pod mounts, when the record holds no claim name yet.
@@ -1716,6 +1728,17 @@ func containersReady(pod *corev1.Pod) (bool, time.Time) {
 		}
 	}
 	return false, time.Time{}
+}
+
+// podReady reports whether the kubelet counts the pod Ready. With the join gate, Ready comes after the
+// humio.com/joined condition, so it can lag the Active phase by a few seconds.
+func podReady(pod *corev1.Pod) bool {
+	for _, cond := range pod.Status.Conditions {
+		if cond.Type == corev1.PodReady {
+			return cond.Status == corev1.ConditionTrue
+		}
+	}
+	return false
 }
 
 // podCannotServeAgain returns why this pod can never serve again, or "" when it still can.

@@ -151,6 +151,10 @@ func joinReconcileTest(t *testing.T, hn *humiov1alpha1.HumioNode, podName string
 		Type:               corev1.ContainersReady,
 		Status:             corev1.ConditionTrue,
 		LastTransitionTime: metav1.NewTime(time.Now().Add(-readyAgo)),
+	}, {
+		// The join decision does not read Ready. A replacement ends only on Ready, and no kubelet runs here.
+		Type:   corev1.PodReady,
+		Status: corev1.ConditionTrue,
 	}}
 	c := fake.NewClientBuilder().WithScheme(humioNodeReconcileScheme(t)).
 		WithObjects(hc, hn, pod).WithStatusSubresource(&humiov1alpha1.HumioNode{}).Build()
@@ -176,8 +180,8 @@ func replacingJoinTestNode() *humiov1alpha1.HumioNode {
 	return hn
 }
 
-// A replacement ends only when the new pod has met the join strategy. Ending it at ContainersReady
-// releases the next node of the pool while this one still waits out its time.
+// A replacement ends only when the new pod has met the join strategy and is Ready. Ending it at
+// ContainersReady releases the next node of the pool while this one still waits out its time.
 func TestReplacementWaitsForTheJoinStrategy(t *testing.T) {
 	stored := joinReconcileTest(t, replacingJoinTestNode(), "new-pod", 30*time.Second)
 	assert.Equal(t, "old-pod", stored.Annotations[ReplacePodAnnotation], "30 s of 90: the request stays")

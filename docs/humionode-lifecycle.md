@@ -401,8 +401,8 @@ stays on the old version, and the operator reports success.
 
 **The limit is stricter than the old path.** The old path deletes up to `maxUnavailable` pods in each pass. With
 `ReplaceAllOnUpdate`, the default, it does not wait for the new pods to be ready. The HumioNode path counts the nodes
-that are out. A place frees only when the new pod has joined. So a HumioNode pool is replaced `maxUnavailable` nodes at a
-time, each waiting for its join.
+that are out. A place frees only when the new pod has joined and is `Ready`. So a HumioNode pool is replaced
+`maxUnavailable` nodes at a time, each waiting until its new pod is `Ready`.
 
 **What the limit does not cover.** The old path shares these gaps:
 
@@ -452,8 +452,9 @@ delete. Under TLS that costs one more restart of the new pod.
 
 **What the HumioNode does with a request.** It stores the claim its pod mounts, writes `Replacing`, deletes the pod with
 the requested UID, and waits. When the pod has gone, it builds a new one on the same claim (§7). It removes both keys of
-the request, in one update, only when the new pod has joined (§15). A replacement that never joins keeps the request and
-holds one of the pool's places.
+the request, in one update, only when the new pod has joined and is `Ready` (§15). With the readiness gate, a pod
+joins a few seconds before it is `Ready`, because the kubelet waits for the join condition. A replacement that never
+becomes `Ready` keeps the request and holds one of the pool's places.
 
 **A replacement does not stop a removal.** A scale-down passes over the replacing HumioNode and removes another (§8). For
 a while, one node more than the limit can be out of service. A replacement that never starts must not also stop every
@@ -525,8 +526,8 @@ The `Joined` condition records the join. A new pod sets it back to false.
 With TLS, a new pod can carry the name of the pod it follows. So the HumioNode forgets a pod that has gone, and stores
 that, before it builds the next one. A reused name then never carries over a join or a node number.
 
-A replacement ends only when the new pod has joined (§14). Under `Timeout`, the next node waits until the last one has
-had its time. `updateStrategy.minReadySeconds` also spaces replacements, and the two waits add up.
+A replacement ends only when the new pod has joined and is `Ready` (§14). Under `Timeout`, the next node waits until the
+last one has had its time. `updateStrategy.minReadySeconds` also spaces replacements, and the two waits add up.
 
 ### 15.3 The readiness gate
 
