@@ -57,6 +57,9 @@ type stateOption struct {
 	desiredPodHash            string
 	desiredBootstrapTokenHash string
 	requeuePeriod             time.Duration
+	currentReplicas           int32
+	desiredReplicas           int32
+	selector                  string
 }
 
 type stateOptionList struct {
@@ -149,6 +152,9 @@ func (o *optionBuilder) withNodePoolStatusList(humioNodePoolStatusList humiov1al
 			desiredPodRevision:        poolStatus.DesiredPodRevision,
 			desiredPodHash:            poolStatus.DesiredPodHash,
 			desiredBootstrapTokenHash: poolStatus.DesiredBootstrapTokenHash,
+			currentReplicas:           poolStatus.CurrentReplicas,
+			desiredReplicas:           poolStatus.DesiredReplicas,
+			selector:                  poolStatus.Selector,
 		}
 		idx++
 	}
@@ -258,6 +264,9 @@ func (s stateOption) Apply(hc *humiov1alpha1.HumioCluster) {
 			DesiredPodRevision:        s.desiredPodRevision,
 			DesiredPodHash:            s.desiredPodHash,
 			DesiredBootstrapTokenHash: s.desiredBootstrapTokenHash,
+			CurrentReplicas:           s.currentReplicas,
+			DesiredReplicas:           s.desiredReplicas,
+			Selector:                  s.selector,
 		})
 	}
 }
@@ -286,6 +295,9 @@ func (s stateOptionList) Apply(hc *humiov1alpha1.HumioCluster) {
 			DesiredPodRevision:        poolStatus.desiredPodRevision,
 			DesiredPodHash:            poolStatus.desiredPodHash,
 			DesiredBootstrapTokenHash: poolStatus.desiredBootstrapTokenHash,
+			CurrentReplicas:           poolStatus.currentReplicas,
+			DesiredReplicas:           poolStatus.desiredReplicas,
+			Selector:                  poolStatus.selector,
 		})
 	}
 }
