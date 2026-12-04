@@ -30,6 +30,8 @@ const (
 	entityTypeOrganizationToken          entityType = "organization-token"
 	entityTypeEventForwardingRule        entityType = "event-forwarding-rule"
 	entityTypeEventForwarder             entityType = "event-forwarder"
+	entityTypeScheduledReport            entityType = "scheduled-report"
+	entityTypeDashboard                  entityType = "dashboard"
 )
 
 func (e entityType) String() string {
@@ -211,5 +213,19 @@ func EventForwarderNotFound(id string) error {
 	return EntityNotFound{
 		entityType: entityTypeEventForwarder,
 		key:        id,
+	}
+}
+
+func ScheduledReportNotFound(name string) error {
+	return EntityNotFound{
+		entityType: entityTypeScheduledReport,
+		key:        name,
+	}
+}
+
+func DashboardNotFound(name string) error {
+	return EntityNotFound{
+		entityType: entityTypeDashboard,
+		key:        name,
 	}
 }

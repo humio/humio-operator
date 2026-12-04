@@ -222,6 +222,9 @@ rules:
   - humiosavedqueries
   - humiosavedqueries/finalizers
   - humiosavedqueries/status
+  - humioscheduledreports
+  - humioscheduledreports/finalizers
+  - humioscheduledreports/status
   verbs:
   - create
   - delete

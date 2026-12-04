@@ -126,6 +126,7 @@ rules:
   - humiopdfrenderservices
   - humiorepositories
   - humiosavedqueries
+  - humioscheduledreports
   - humioscheduledsearches
   - humiosystempermissionroles
   - humiosystemtokens
@@ -170,6 +171,7 @@ rules:
   - humiopdfrenderservices/finalizers
   - humiorepositories/finalizers
   - humiosavedqueries/finalizers
+  - humioscheduledreports/finalizers
   - humioscheduledsearches/finalizers
   - humiosystempermissionroles/finalizers
   - humiosystemtokens/finalizers
@@ -210,6 +212,7 @@ rules:
   - humiopdfrenderservices/status
   - humiorepositories/status
   - humiosavedqueries/status
+  - humioscheduledreports/status
   - humioscheduledsearches/status
   - humiosystempermissionroles/status
   - humiosystemtokens/status
