@@ -1,0 +1,65 @@
+# Example HumioScheduledReport - emails a PDF of a dashboard on a schedule
+# Requires a LogScale cluster with ENABLE_SCHEDULED_REPORT and a PDF render service,
+# see core_v1alpha1_humiocluster_with_pdf_render_service.yaml
+apiVersion: core.humio.com/v1alpha1
+kind: HumioScheduledReport
+metadata:
+  name: example-humioscheduledreport
+  # namespace: default  # Specify your namespace here, or use kubectl -n <namespace>
+spec:
+  # Cluster selection (choose one):
+  managedClusterName: "example-humiocluster"    # For HumioCluster managed by operator
+  # externalClusterName: "my-external-cluster"  # For external LogScale instance
+
+  # Name in LogScale. Changing it renames the report in place.
+  name: "example-report"
+
+  # View or repository holding the dashboard. Changing it moves the report to the new view.
+  viewName: "humio"
+
+  # Dashboard to generate the report from (choose one):
+  dashboardName: "Example dashboard"
+  # dashboardId: "abc123"
+
+  description: "Example report - sent every Monday morning"
+  enabled: true
+
+  # Optional: relative time interval for the dashboard. Defaults to the dashboard's own interval.
+  timeIntervalFrom: "7d"
+
+  schedule:
+    cronExpression: "0 8 * * 1"
+    timeZone: "Europe/Copenhagen"
+    # Optional: defaults to the creation time of this resource
+    # startDate: "2026-11-10T00:00:00Z"
+    # endDate: "2027-11-10T00:00:00Z"
+
+  recipients:
+    - "reports@example.com"
+
+  # Optional: override dashboard parameter values
+  # parameters:
+  #   - id: "hostname"
+  #     value: "*"
+
+  # Optional: labels for organization and filtering
+  labels:
+    - "example"
+
+  # Optional: every field is defaulted
+  layout:
+    paperSize: "A4"
+    paperOrientation: "Landscape"
+    paperLayout: "Grid"
+    maxNumberOfRows: 50
+
+  # Optional: protect the generated PDF with a password stored in a secret
+  # passwordSecretRef:
+  #   name: "example-report-password"
+  #   key: "password"
+
+  # Delete the report from LogScale when this resource is deleted
+  allowDataDeletion: true
+
+# Check status: kubectl get hsr example-humioscheduledreport -o yaml
+# Ready: True means the scheduled report exists in LogScale and matches the spec

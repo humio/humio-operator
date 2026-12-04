@@ -1,0 +1,405 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.0
+  name: humioscheduledreports.core.humio.com
+  labels:
+    app: 'humio-operator'
+    app.kubernetes.io/name: 'humio-operator'
+    app.kubernetes.io/instance: 'humio-operator'
+    app.kubernetes.io/managed-by: 'Helm'
+    helm.sh/chart: 'humio-operator-0.0.1'
+spec:
+  group: core.humio.com
+  names:
+    categories:
+    - humio
+    - all
+    kind: HumioScheduledReport
+    listKind: HumioScheduledReportList
+    plural: humioscheduledreports
+    shortNames:
+    - hsr
+    singular: humioscheduledreport
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - description: Status of the scheduled report
+      jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - description: The view containing the scheduled report
+      jsonPath: .spec.viewName
+      name: View
+      type: string
+    - description: Whether the scheduled report is enabled
+      jsonPath: .spec.enabled
+      name: Enabled
+      type: boolean
+    - description: Time of the next planned report execution
+      jsonPath: .status.nextExecutionTime
+      name: Next Run
+      type: date
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: HumioScheduledReport is the Schema for the humioscheduledreports
+          API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: HumioScheduledReportSpec defines the desired state of HumioScheduledReport.
+            properties:
+              allowDataDeletion:
+                description: |-
+                  AllowDataDeletion enables deletion of the LogScale resource when this CR is deleted.
+                  If false or unset, the operator will not delete the LogScale resource on CR deletion.
+                type: boolean
+              dashboardId:
+                description: |-
+                  DashboardId is the LogScale ID of the dashboard that the report is generated from.
+                  This conflicts with DashboardName.
+                minLength: 1
+                type: string
+              dashboardName:
+                description: |-
+                  DashboardName is the name of the dashboard in the view that the report is generated from.
+                  This conflicts with DashboardId.
+                minLength: 1
+                type: string
+              description:
+                description: Description is the description of the scheduled report
+                type: string
+              enabled:
+                default: false
+                description: Enabled will set the scheduled report to enabled when
+                  set to true
+                type: boolean
+              externalClusterName:
+                description: |-
+                  ExternalClusterName refers to an object of type HumioExternalCluster where the Humio resources should be created.
+                  This conflicts with ManagedClusterName.
+                minLength: 1
+                type: string
+              labels:
+                description: Labels are a set of labels on the scheduled report
+                items:
+                  type: string
+                type: array
+              layout:
+                default: {}
+                description: Layout defines how the generated report looks
+                properties:
+                  footerShowPageNumbers:
+                    default: true
+                    description: FooterShowPageNumbers shows page numbers in the page
+                      footer
+                    type: boolean
+                  maxNumberOfRows:
+                    default: 50
+                    description: MaxNumberOfRows is the maximum number of rows displayed
+                      in tables
+                    minimum: 1
+                    type: integer
+                  paperLayout:
+                    default: Grid
+                    description: PaperLayout is how widgets are laid out in the generated
+                      report
+                    enum:
+                    - List
+                    - Grid
+                    type: string
+                  paperOrientation:
+                    default: Landscape
+                    description: PaperOrientation is the paper orientation of the
+                      generated report
+                    enum:
+                    - Landscape
+                    - Portrait
+                    type: string
+                  paperSize:
+                    default: A4
+                    description: PaperSize is the paper size of the generated report
+                    enum:
+                    - A4
+                    - Letter
+                    type: string
+                  showDescription:
+                    default: true
+                    description: ShowDescription shows the dashboard description
+                    type: boolean
+                  showExportDate:
+                    default: true
+                    description: ShowExportDate shows the date the report was generated
+                    type: boolean
+                  showParameters:
+                    default: true
+                    description: ShowParameters shows the dashboard parameters
+                    type: boolean
+                  showTitleFrontpage:
+                    default: true
+                    description: ShowTitleFrontpage shows the title on the front page
+                    type: boolean
+                  showTitleHeader:
+                    default: true
+                    description: ShowTitleHeader shows the title in the page header
+                    type: boolean
+                type: object
+              managedClusterName:
+                description: |-
+                  ManagedClusterName refers to an object of type HumioCluster that is managed by the operator where the Humio
+                  resources should be created.
+                  This conflicts with ExternalClusterName.
+                minLength: 1
+                type: string
+              name:
+                description: Name is the name of the scheduled report inside LogScale
+                maxLength: 253
+                minLength: 1
+                type: string
+              parameters:
+                description: Parameters overrides the values of dashboard parameters
+                items:
+                  description: HumioScheduledReportParameter sets the value of a dashboard
+                    parameter.
+                  properties:
+                    id:
+                      description: ID is the ID of the dashboard parameter
+                      minLength: 1
+                      type: string
+                    value:
+                      description: Value is the value of the dashboard parameter
+                      type: string
+                  required:
+                  - id
+                  - value
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - id
+                x-kubernetes-list-type: map
+              passwordSecretRef:
+                description: PasswordSecretRef optionally refers to a key in a secret
+                  holding the password used to protect the generated report
+                properties:
+                  key:
+                    description: The key of the secret to select from.  Must be a
+                      valid secret key.
+                    type: string
+                  name:
+                    default: ""
+                    description: |-
+                      Name of the referent.
+                      This field is effectively required, but due to backwards compatibility is
+                      allowed to be empty. Instances of this type with an empty value here are
+                      almost certainly wrong.
+                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    type: string
+                  optional:
+                    description: Specify whether the Secret or its key must be defined
+                    type: boolean
+                required:
+                - key
+                type: object
+                x-kubernetes-map-type: atomic
+              recipients:
+                description: Recipients is the list of email addresses that receive
+                  the generated report
+                items:
+                  maxLength: 254
+                  pattern: ^[^@\s]+@[^@\s]+$
+                  type: string
+                maxItems: 100
+                minItems: 1
+                type: array
+              schedule:
+                description: Schedule defines when the report is generated
+                properties:
+                  cronExpression:
+                    description: CronExpression is the cron expression the report
+                      is generated by
+                    minLength: 1
+                    type: string
+                  endDate:
+                    description: EndDate is when the schedule stops being active.
+                      If unset, the schedule has no end.
+                    format: date-time
+                    type: string
+                  startDate:
+                    description: StartDate is when the schedule becomes active. Defaults
+                      to the creation time of this resource.
+                    format: date-time
+                    type: string
+                  timeZone:
+                    default: UTC
+                    description: TimeZone is the time zone the cron expression is
+                      evaluated in, e.g. "UTC" or "Europe/Copenhagen"
+                    minLength: 1
+                    type: string
+                required:
+                - cronExpression
+                type: object
+                x-kubernetes-validations:
+                - message: endDate must be after startDate
+                  rule: '!has(self.endDate) || !has(self.startDate) || self.endDate
+                    > self.startDate'
+              timeIntervalFrom:
+                description: |-
+                  TimeIntervalFrom is the start of the relative time interval used for the dashboard, e.g. "24h" or "7d".
+                  If unset, the time interval of the dashboard is used.
+                type: string
+              viewName:
+                description: |-
+                  ViewName is the name of the LogScale view or repository the scheduled report belongs to.
+                  The dashboard used by the report must exist in this view.
+                maxLength: 253
+                minLength: 1
+                type: string
+            required:
+            - name
+            - recipients
+            - schedule
+            - viewName
+            type: object
+            x-kubernetes-validations:
+            - message: Must specify exactly one of managedClusterName or externalClusterName
+              rule: (has(self.managedClusterName) && self.managedClusterName != "")
+                != (has(self.externalClusterName) && self.externalClusterName != "")
+            - message: Must specify exactly one of dashboardName or dashboardId
+              rule: (has(self.dashboardName) && self.dashboardName != "") != (has(self.dashboardId)
+                && self.dashboardId != "")
+          status:
+            description: HumioScheduledReportStatus defines the observed state of
+              HumioScheduledReport.
+            properties:
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the scheduled report's state
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              id:
+                description: |-
+                  ID is the ID of the scheduled report in LogScale. It is used to find the report when spec.name changes,
+                  so that renames are applied in place.
+                type: string
+              lastExecutionErrors:
+                description: LastExecutionErrors are the errors encountered during
+                  the latest report execution
+                items:
+                  type: string
+                type: array
+              lastExecutionStatus:
+                description: LastExecutionStatus is the status of the latest report
+                  execution, as reported by LogScale
+                type: string
+              lastExecutionTime:
+                description: LastExecutionTime is the time of the latest report execution
+                  attempt
+                format: date-time
+                type: string
+              lastExecutionWarnings:
+                description: LastExecutionWarnings are the warnings encountered during
+                  the latest report execution
+                items:
+                  type: string
+                type: array
+              lastSyncedViewName:
+                description: |-
+                  LastSyncedViewName tracks the view name where the scheduled report was last successfully synced.
+                  When spec.viewName differs from this value, the report is deleted from the old view and created in the new one.
+                type: string
+              nextExecutionTime:
+                description: NextExecutionTime is the time of the next planned report
+                  execution
+                format: date-time
+                type: string
+              observedPasswordSecretVersion:
+                description: |-
+                  ObservedPasswordSecretVersion identifies the version of the password secret last sent to LogScale.
+                  LogScale does not return the password, so this is used to detect password changes.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

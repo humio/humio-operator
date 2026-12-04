@@ -32,6 +32,7 @@ operations:
   - graphql/event-forwarding-rules.graphql
   - graphql/event-forwarders.graphql
   - graphql/saved-queries.graphql
+  - graphql/scheduled-reports.graphql
 generated: humiographql.go
 
 bindings:
