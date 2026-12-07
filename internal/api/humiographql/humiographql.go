@@ -3455,6 +3455,365 @@ func (v *CreateSavedQueryV2Response) GetCreateSavedQuery() CreateSavedQueryV2Cre
 	return v.CreateSavedQuery
 }
 
+// CreateScheduledReportCreateScheduledReport includes the requested fields of the GraphQL type ScheduledReport.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled report
+type CreateScheduledReportCreateScheduledReport struct {
+	ScheduledReportDetails `json:"-"`
+}
+
+// GetId returns CreateScheduledReportCreateScheduledReport.Id, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetId() string {
+	return v.ScheduledReportDetails.Id
+}
+
+// GetName returns CreateScheduledReportCreateScheduledReport.Name, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetName() string {
+	return v.ScheduledReportDetails.Name
+}
+
+// GetDescription returns CreateScheduledReportCreateScheduledReport.Description, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetDescription() string {
+	return v.ScheduledReportDetails.Description
+}
+
+// GetEnabled returns CreateScheduledReportCreateScheduledReport.Enabled, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetEnabled() bool {
+	return v.ScheduledReportDetails.Enabled
+}
+
+// GetStatus returns CreateScheduledReportCreateScheduledReport.Status, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetStatus() string {
+	return v.ScheduledReportDetails.Status
+}
+
+// GetIsPasswordDefined returns CreateScheduledReportCreateScheduledReport.IsPasswordDefined, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetIsPasswordDefined() bool {
+	return v.ScheduledReportDetails.IsPasswordDefined
+}
+
+// GetDashboardId returns CreateScheduledReportCreateScheduledReport.DashboardId, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetDashboardId() string {
+	return v.ScheduledReportDetails.DashboardId
+}
+
+// GetTimeIntervalStart returns CreateScheduledReportCreateScheduledReport.TimeIntervalStart, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetTimeIntervalStart() *string {
+	return v.ScheduledReportDetails.TimeIntervalStart
+}
+
+// GetLabels returns CreateScheduledReportCreateScheduledReport.Labels, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetLabels() []string {
+	return v.ScheduledReportDetails.Labels
+}
+
+// GetRecipients returns CreateScheduledReportCreateScheduledReport.Recipients, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetRecipients() []string {
+	return v.ScheduledReportDetails.Recipients
+}
+
+// GetTimeOfLastReportExecution returns CreateScheduledReportCreateScheduledReport.TimeOfLastReportExecution, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetTimeOfLastReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfLastReportExecution
+}
+
+// GetTimeOfNextPlannedReportExecution returns CreateScheduledReportCreateScheduledReport.TimeOfNextPlannedReportExecution, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetTimeOfNextPlannedReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+}
+
+// GetLastExecutionErrors returns CreateScheduledReportCreateScheduledReport.LastExecutionErrors, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetLastExecutionErrors() []string {
+	return v.ScheduledReportDetails.LastExecutionErrors
+}
+
+// GetLastExecutionWarnings returns CreateScheduledReportCreateScheduledReport.LastExecutionWarnings, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetLastExecutionWarnings() []string {
+	return v.ScheduledReportDetails.LastExecutionWarnings
+}
+
+// GetSchedule returns CreateScheduledReportCreateScheduledReport.Schedule, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetSchedule() ScheduledReportDetailsSchedule {
+	return v.ScheduledReportDetails.Schedule
+}
+
+// GetParameters returns CreateScheduledReportCreateScheduledReport.Parameters, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetParameters() []ScheduledReportDetailsParametersParameterValue {
+	return v.ScheduledReportDetails.Parameters
+}
+
+// GetLayout returns CreateScheduledReportCreateScheduledReport.Layout, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportCreateScheduledReport) GetLayout() ScheduledReportDetailsLayoutScheduledReportLayout {
+	return v.ScheduledReportDetails.Layout
+}
+
+func (v *CreateScheduledReportCreateScheduledReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CreateScheduledReportCreateScheduledReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CreateScheduledReportCreateScheduledReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.ScheduledReportDetails)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCreateScheduledReportCreateScheduledReport struct {
+	Id string `json:"id"`
+
+	Name string `json:"name"`
+
+	Description string `json:"description"`
+
+	Enabled bool `json:"enabled"`
+
+	Status string `json:"status"`
+
+	IsPasswordDefined bool `json:"isPasswordDefined"`
+
+	DashboardId string `json:"dashboardId"`
+
+	TimeIntervalStart *string `json:"timeIntervalStart"`
+
+	Labels []string `json:"labels"`
+
+	Recipients []string `json:"recipients"`
+
+	TimeOfLastReportExecution *int64 `json:"timeOfLastReportExecution"`
+
+	TimeOfNextPlannedReportExecution *int64 `json:"timeOfNextPlannedReportExecution"`
+
+	LastExecutionErrors []string `json:"lastExecutionErrors"`
+
+	LastExecutionWarnings []string `json:"lastExecutionWarnings"`
+
+	Schedule ScheduledReportDetailsSchedule `json:"schedule"`
+
+	Parameters []ScheduledReportDetailsParametersParameterValue `json:"parameters"`
+
+	Layout ScheduledReportDetailsLayoutScheduledReportLayout `json:"layout"`
+}
+
+func (v *CreateScheduledReportCreateScheduledReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CreateScheduledReportCreateScheduledReport) __premarshalJSON() (*__premarshalCreateScheduledReportCreateScheduledReport, error) {
+	var retval __premarshalCreateScheduledReportCreateScheduledReport
+
+	retval.Id = v.ScheduledReportDetails.Id
+	retval.Name = v.ScheduledReportDetails.Name
+	retval.Description = v.ScheduledReportDetails.Description
+	retval.Enabled = v.ScheduledReportDetails.Enabled
+	retval.Status = v.ScheduledReportDetails.Status
+	retval.IsPasswordDefined = v.ScheduledReportDetails.IsPasswordDefined
+	retval.DashboardId = v.ScheduledReportDetails.DashboardId
+	retval.TimeIntervalStart = v.ScheduledReportDetails.TimeIntervalStart
+	retval.Labels = v.ScheduledReportDetails.Labels
+	retval.Recipients = v.ScheduledReportDetails.Recipients
+	retval.TimeOfLastReportExecution = v.ScheduledReportDetails.TimeOfLastReportExecution
+	retval.TimeOfNextPlannedReportExecution = v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+	retval.LastExecutionErrors = v.ScheduledReportDetails.LastExecutionErrors
+	retval.LastExecutionWarnings = v.ScheduledReportDetails.LastExecutionWarnings
+	retval.Schedule = v.ScheduledReportDetails.Schedule
+	retval.Parameters = v.ScheduledReportDetails.Parameters
+	retval.Layout = v.ScheduledReportDetails.Layout
+	return &retval, nil
+}
+
+// Data for creating a scheduled report.
+type CreateScheduledReportInput struct {
+	// Data for creating a scheduled report.
+	ViewName string `json:"viewName"`
+	// Data for creating a scheduled report.
+	Name string `json:"name"`
+	// Data for creating a scheduled report.
+	Password *string `json:"password"`
+	// Data for creating a scheduled report.
+	Enabled bool `json:"enabled"`
+	// Data for creating a scheduled report.
+	Description string `json:"description"`
+	// Data for creating a scheduled report.
+	DashboardId string `json:"dashboardId"`
+	// Data for creating a scheduled report.
+	TimeIntervalFrom *string `json:"timeIntervalFrom"`
+	// Data for creating a scheduled report.
+	Schedule CreateScheduledReportScheduleInput `json:"schedule"`
+	// Data for creating a scheduled report.
+	Labels []string `json:"labels"`
+	// Data for creating a scheduled report.
+	Parameters []CreateScheduledReportParameterValueInput `json:"parameters"`
+	// Data for creating a scheduled report.
+	Recipients []string `json:"recipients"`
+	// Data for creating a scheduled report.
+	Layout CreateScheduledReportLayoutInput `json:"layout"`
+}
+
+// GetViewName returns CreateScheduledReportInput.ViewName, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetViewName() string { return v.ViewName }
+
+// GetName returns CreateScheduledReportInput.Name, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetName() string { return v.Name }
+
+// GetPassword returns CreateScheduledReportInput.Password, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetPassword() *string { return v.Password }
+
+// GetEnabled returns CreateScheduledReportInput.Enabled, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetEnabled() bool { return v.Enabled }
+
+// GetDescription returns CreateScheduledReportInput.Description, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetDescription() string { return v.Description }
+
+// GetDashboardId returns CreateScheduledReportInput.DashboardId, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetDashboardId() string { return v.DashboardId }
+
+// GetTimeIntervalFrom returns CreateScheduledReportInput.TimeIntervalFrom, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetTimeIntervalFrom() *string { return v.TimeIntervalFrom }
+
+// GetSchedule returns CreateScheduledReportInput.Schedule, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetSchedule() CreateScheduledReportScheduleInput {
+	return v.Schedule
+}
+
+// GetLabels returns CreateScheduledReportInput.Labels, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetLabels() []string { return v.Labels }
+
+// GetParameters returns CreateScheduledReportInput.Parameters, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetParameters() []CreateScheduledReportParameterValueInput {
+	return v.Parameters
+}
+
+// GetRecipients returns CreateScheduledReportInput.Recipients, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetRecipients() []string { return v.Recipients }
+
+// GetLayout returns CreateScheduledReportInput.Layout, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportInput) GetLayout() CreateScheduledReportLayoutInput { return v.Layout }
+
+// Layout of the scheduled report.
+type CreateScheduledReportLayoutInput struct {
+	// Layout of the scheduled report.
+	PaperSize string `json:"paperSize"`
+	// Layout of the scheduled report.
+	PaperOrientation string `json:"paperOrientation"`
+	// Layout of the scheduled report.
+	PaperLayout string `json:"paperLayout"`
+	// Layout of the scheduled report.
+	ShowDescription bool `json:"showDescription"`
+	// Layout of the scheduled report.
+	ShowTitleFrontpage bool `json:"showTitleFrontpage"`
+	// Layout of the scheduled report.
+	ShowParameters bool `json:"showParameters"`
+	// Layout of the scheduled report.
+	MaxNumberOfRows int `json:"maxNumberOfRows"`
+	// Layout of the scheduled report.
+	ShowTitleHeader bool `json:"showTitleHeader"`
+	// Layout of the scheduled report.
+	ShowExportDate bool `json:"showExportDate"`
+	// Layout of the scheduled report.
+	FooterShowPageNumbers bool `json:"footerShowPageNumbers"`
+}
+
+// GetPaperSize returns CreateScheduledReportLayoutInput.PaperSize, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetPaperSize() string { return v.PaperSize }
+
+// GetPaperOrientation returns CreateScheduledReportLayoutInput.PaperOrientation, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetPaperOrientation() string { return v.PaperOrientation }
+
+// GetPaperLayout returns CreateScheduledReportLayoutInput.PaperLayout, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetPaperLayout() string { return v.PaperLayout }
+
+// GetShowDescription returns CreateScheduledReportLayoutInput.ShowDescription, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetShowDescription() bool { return v.ShowDescription }
+
+// GetShowTitleFrontpage returns CreateScheduledReportLayoutInput.ShowTitleFrontpage, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetShowTitleFrontpage() bool { return v.ShowTitleFrontpage }
+
+// GetShowParameters returns CreateScheduledReportLayoutInput.ShowParameters, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetShowParameters() bool { return v.ShowParameters }
+
+// GetMaxNumberOfRows returns CreateScheduledReportLayoutInput.MaxNumberOfRows, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetMaxNumberOfRows() int { return v.MaxNumberOfRows }
+
+// GetShowTitleHeader returns CreateScheduledReportLayoutInput.ShowTitleHeader, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetShowTitleHeader() bool { return v.ShowTitleHeader }
+
+// GetShowExportDate returns CreateScheduledReportLayoutInput.ShowExportDate, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetShowExportDate() bool { return v.ShowExportDate }
+
+// GetFooterShowPageNumbers returns CreateScheduledReportLayoutInput.FooterShowPageNumbers, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportLayoutInput) GetFooterShowPageNumbers() bool {
+	return v.FooterShowPageNumbers
+}
+
+// List of parameter value configurations.
+type CreateScheduledReportParameterValueInput struct {
+	// List of parameter value configurations.
+	Id string `json:"id"`
+	// List of parameter value configurations.
+	Value string `json:"value"`
+}
+
+// GetId returns CreateScheduledReportParameterValueInput.Id, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportParameterValueInput) GetId() string { return v.Id }
+
+// GetValue returns CreateScheduledReportParameterValueInput.Value, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportParameterValueInput) GetValue() string { return v.Value }
+
+// CreateScheduledReportResponse is returned by CreateScheduledReport on success.
+type CreateScheduledReportResponse struct {
+	// Create a scheduled report.
+	// Stability: Long-term
+	CreateScheduledReport CreateScheduledReportCreateScheduledReport `json:"createScheduledReport"`
+}
+
+// GetCreateScheduledReport returns CreateScheduledReportResponse.CreateScheduledReport, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportResponse) GetCreateScheduledReport() CreateScheduledReportCreateScheduledReport {
+	return v.CreateScheduledReport
+}
+
+// The schedule to run the report by.
+type CreateScheduledReportScheduleInput struct {
+	// The schedule to run the report by.
+	CronExpression string `json:"cronExpression"`
+	// The schedule to run the report by.
+	TimeZone string `json:"timeZone"`
+	// The schedule to run the report by.
+	StartDate int64 `json:"startDate"`
+	// The schedule to run the report by.
+	EndDate *int64 `json:"endDate"`
+}
+
+// GetCronExpression returns CreateScheduledReportScheduleInput.CronExpression, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportScheduleInput) GetCronExpression() string { return v.CronExpression }
+
+// GetTimeZone returns CreateScheduledReportScheduleInput.TimeZone, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportScheduleInput) GetTimeZone() string { return v.TimeZone }
+
+// GetStartDate returns CreateScheduledReportScheduleInput.StartDate, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportScheduleInput) GetStartDate() int64 { return v.StartDate }
+
+// GetEndDate returns CreateScheduledReportScheduleInput.EndDate, and is useful for accessing the field via an interface.
+func (v *CreateScheduledReportScheduleInput) GetEndDate() *int64 { return v.EndDate }
+
 // CreateScheduledSearchCreateScheduledSearch includes the requested fields of the GraphQL type ScheduledSearch.
 // The GraphQL type's documentation follows.
 //
@@ -4233,6 +4592,18 @@ type DeleteSavedQueryResponse struct {
 // GetDeleteSavedQuery returns DeleteSavedQueryResponse.DeleteSavedQuery, and is useful for accessing the field via an interface.
 func (v *DeleteSavedQueryResponse) GetDeleteSavedQuery() DeleteSavedQueryDeleteSavedQueryBooleanResultType {
 	return v.DeleteSavedQuery
+}
+
+// DeleteScheduledReportResponse is returned by DeleteScheduledReport on success.
+type DeleteScheduledReportResponse struct {
+	// Delete a scheduled report.
+	// Stability: Long-term
+	DeleteScheduledReport bool `json:"deleteScheduledReport"`
+}
+
+// GetDeleteScheduledReport returns DeleteScheduledReportResponse.DeleteScheduledReport, and is useful for accessing the field via an interface.
+func (v *DeleteScheduledReportResponse) GetDeleteScheduledReport() bool {
+	return v.DeleteScheduledReport
 }
 
 // DeleteScheduledSearchByIDResponse is returned by DeleteScheduledSearchByID on success.
@@ -7920,6 +8291,32 @@ type GetIPFiltersResponse struct {
 // GetIpFilters returns GetIPFiltersResponse.IpFilters, and is useful for accessing the field via an interface.
 func (v *GetIPFiltersResponse) GetIpFilters() []GetIPFiltersIpFiltersIPFilter { return v.IpFilters }
 
+// GetIsScheduledReportEnabledMetaHumioMetadata includes the requested fields of the GraphQL type HumioMetadata.
+// The GraphQL type's documentation follows.
+//
+// Represents information about the LogScale instance.
+type GetIsScheduledReportEnabledMetaHumioMetadata struct {
+	// Stability: Short-term
+	IsScheduledReportEnabled bool `json:"isScheduledReportEnabled"`
+}
+
+// GetIsScheduledReportEnabled returns GetIsScheduledReportEnabledMetaHumioMetadata.IsScheduledReportEnabled, and is useful for accessing the field via an interface.
+func (v *GetIsScheduledReportEnabledMetaHumioMetadata) GetIsScheduledReportEnabled() bool {
+	return v.IsScheduledReportEnabled
+}
+
+// GetIsScheduledReportEnabledResponse is returned by GetIsScheduledReportEnabled on success.
+type GetIsScheduledReportEnabledResponse struct {
+	// This will return information about the LogScale instance
+	// Stability: Short-term
+	Meta GetIsScheduledReportEnabledMetaHumioMetadata `json:"meta"`
+}
+
+// GetMeta returns GetIsScheduledReportEnabledResponse.Meta, and is useful for accessing the field via an interface.
+func (v *GetIsScheduledReportEnabledResponse) GetMeta() GetIsScheduledReportEnabledMetaHumioMetadata {
+	return v.Meta
+}
+
 // GetLicenseForTelemetryInstalledLicense includes the requested fields of the GraphQL interface License.
 //
 // GetLicenseForTelemetryInstalledLicense is implemented by the following types:
@@ -10497,6 +10894,216 @@ func (v *GetScheduledSearchByIDV2SearchDomainView) GetTypename() *string { retur
 
 // GetScheduledSearch returns GetScheduledSearchByIDV2SearchDomainView.ScheduledSearch, and is useful for accessing the field via an interface.
 func (v *GetScheduledSearchByIDV2SearchDomainView) GetScheduledSearch() GetScheduledSearchByIDV2SearchDomainScheduledSearch {
+	return v.ScheduledSearch
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3Response is returned by GetScheduledSearchTriggerOnEmptyResultV3 on success.
+type GetScheduledSearchTriggerOnEmptyResultV3Response struct {
+	// Stability: Long-term
+	SearchDomain GetScheduledSearchTriggerOnEmptyResultV3SearchDomain `json:"-"`
+}
+
+// GetSearchDomain returns GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) GetSearchDomain() GetScheduledSearchTriggerOnEmptyResultV3SearchDomain {
+	return v.SearchDomain
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetScheduledSearchTriggerOnEmptyResultV3Response
+		SearchDomain json.RawMessage `json:"searchDomain"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetScheduledSearchTriggerOnEmptyResultV3Response = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.SearchDomain
+		src := firstPass.SearchDomain
+		if len(src) != 0 && string(src) != "null" {
+			err = __unmarshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalGetScheduledSearchTriggerOnEmptyResultV3Response struct {
+	SearchDomain json.RawMessage `json:"searchDomain"`
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3Response) __premarshalJSON() (*__premarshalGetScheduledSearchTriggerOnEmptyResultV3Response, error) {
+	var retval __premarshalGetScheduledSearchTriggerOnEmptyResultV3Response
+
+	{
+
+		dst := &retval.SearchDomain
+		src := v.SearchDomain
+		var err error
+		*dst, err = __marshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal GetScheduledSearchTriggerOnEmptyResultV3Response.SearchDomain: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomain includes the requested fields of the GraphQL interface SearchDomain.
+//
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomain is implemented by the following types:
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView
+// The GraphQL type's documentation follows.
+//
+// Common interface for Repositories and Views.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomain interface {
+	implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+	// GetScheduledSearch returns the interface-field "scheduledSearch" from its implementation.
+	// The GraphQL interface field's documentation follows.
+	//
+	// Common interface for Repositories and Views.
+	GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch
+}
+
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain() {
+}
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) implementsGraphQLInterfaceGetScheduledSearchTriggerOnEmptyResultV3SearchDomain() {
+}
+
+func __unmarshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(b []byte, v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomain) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Repository":
+		*v = new(GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository)
+		return json.Unmarshal(b, *v)
+	case "View":
+		*v = new(GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing SearchDomain.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for GetScheduledSearchTriggerOnEmptyResultV3SearchDomain: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalGetScheduledSearchTriggerOnEmptyResultV3SearchDomain(v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomain) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository:
+		typename = "Repository"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository
+		}{typename, v}
+		return json.Marshal(result)
+	case *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView:
+		typename = "View"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView
+		}{typename, v}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for GetScheduledSearchTriggerOnEmptyResultV3SearchDomain: "%T"`, v)
+	}
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository includes the requested fields of the GraphQL type Repository.
+// The GraphQL type's documentation follows.
+//
+// A repository stores ingested data, configures parsers and data retention policies.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledSearch GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch `json:"scheduledSearch"`
+}
+
+// GetTypename returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository.Typename, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) GetTypename() *string {
+	return v.Typename
+}
+
+// GetScheduledSearch returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository.ScheduledSearch, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainRepository) GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch {
+	return v.ScheduledSearch
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch includes the requested fields of the GraphQL type ScheduledSearch.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled search
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch struct {
+	// Flag indicating whether the scheduled search should trigger when it finds en empty result (no events).
+	// Stability: Long-term
+	TriggerOnEmptyResult bool `json:"triggerOnEmptyResult"`
+}
+
+// GetTriggerOnEmptyResult returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch.TriggerOnEmptyResult, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch) GetTriggerOnEmptyResult() bool {
+	return v.TriggerOnEmptyResult
+}
+
+// GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView includes the requested fields of the GraphQL type View.
+// The GraphQL type's documentation follows.
+//
+// Represents information about a view, pulling data from one or several repositories.
+type GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledSearch GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch `json:"scheduledSearch"`
+}
+
+// GetTypename returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView.Typename, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) GetTypename() *string {
+	return v.Typename
+}
+
+// GetScheduledSearch returns GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView.ScheduledSearch, and is useful for accessing the field via an interface.
+func (v *GetScheduledSearchTriggerOnEmptyResultV3SearchDomainView) GetScheduledSearch() GetScheduledSearchTriggerOnEmptyResultV3SearchDomainScheduledSearch {
 	return v.ScheduledSearch
 }
 
@@ -14635,6 +15242,211 @@ func (v *ListAllEventForwardingRulesSearchDomainsView) GetTypename() *string { r
 // GetName returns ListAllEventForwardingRulesSearchDomainsView.Name, and is useful for accessing the field via an interface.
 func (v *ListAllEventForwardingRulesSearchDomainsView) GetName() string { return v.Name }
 
+// ListDashboardsResponse is returned by ListDashboards on success.
+type ListDashboardsResponse struct {
+	// Stability: Long-term
+	SearchDomain ListDashboardsSearchDomain `json:"-"`
+}
+
+// GetSearchDomain returns ListDashboardsResponse.SearchDomain, and is useful for accessing the field via an interface.
+func (v *ListDashboardsResponse) GetSearchDomain() ListDashboardsSearchDomain { return v.SearchDomain }
+
+func (v *ListDashboardsResponse) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*ListDashboardsResponse
+		SearchDomain json.RawMessage `json:"searchDomain"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.ListDashboardsResponse = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.SearchDomain
+		src := firstPass.SearchDomain
+		if len(src) != 0 && string(src) != "null" {
+			err = __unmarshalListDashboardsSearchDomain(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal ListDashboardsResponse.SearchDomain: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalListDashboardsResponse struct {
+	SearchDomain json.RawMessage `json:"searchDomain"`
+}
+
+func (v *ListDashboardsResponse) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *ListDashboardsResponse) __premarshalJSON() (*__premarshalListDashboardsResponse, error) {
+	var retval __premarshalListDashboardsResponse
+
+	{
+
+		dst := &retval.SearchDomain
+		src := v.SearchDomain
+		var err error
+		*dst, err = __marshalListDashboardsSearchDomain(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal ListDashboardsResponse.SearchDomain: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
+// ListDashboardsSearchDomain includes the requested fields of the GraphQL interface SearchDomain.
+//
+// ListDashboardsSearchDomain is implemented by the following types:
+// ListDashboardsSearchDomainRepository
+// ListDashboardsSearchDomainView
+// The GraphQL type's documentation follows.
+//
+// Common interface for Repositories and Views.
+type ListDashboardsSearchDomain interface {
+	implementsGraphQLInterfaceListDashboardsSearchDomain()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+	// GetDashboards returns the interface-field "dashboards" from its implementation.
+	// The GraphQL interface field's documentation follows.
+	//
+	// Common interface for Repositories and Views.
+	GetDashboards() []ListDashboardsSearchDomainDashboardsDashboard
+}
+
+func (v *ListDashboardsSearchDomainRepository) implementsGraphQLInterfaceListDashboardsSearchDomain() {
+}
+func (v *ListDashboardsSearchDomainView) implementsGraphQLInterfaceListDashboardsSearchDomain() {}
+
+func __unmarshalListDashboardsSearchDomain(b []byte, v *ListDashboardsSearchDomain) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Repository":
+		*v = new(ListDashboardsSearchDomainRepository)
+		return json.Unmarshal(b, *v)
+	case "View":
+		*v = new(ListDashboardsSearchDomainView)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing SearchDomain.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for ListDashboardsSearchDomain: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalListDashboardsSearchDomain(v *ListDashboardsSearchDomain) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *ListDashboardsSearchDomainRepository:
+		typename = "Repository"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*ListDashboardsSearchDomainRepository
+		}{typename, v}
+		return json.Marshal(result)
+	case *ListDashboardsSearchDomainView:
+		typename = "View"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*ListDashboardsSearchDomainView
+		}{typename, v}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for ListDashboardsSearchDomain: "%T"`, v)
+	}
+}
+
+// ListDashboardsSearchDomainDashboardsDashboard includes the requested fields of the GraphQL type Dashboard.
+// The GraphQL type's documentation follows.
+//
+// Represents information about a dashboard.
+type ListDashboardsSearchDomainDashboardsDashboard struct {
+	// Stability: Long-term
+	Id string `json:"id"`
+	// Stability: Long-term
+	Name string `json:"name"`
+}
+
+// GetId returns ListDashboardsSearchDomainDashboardsDashboard.Id, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainDashboardsDashboard) GetId() string { return v.Id }
+
+// GetName returns ListDashboardsSearchDomainDashboardsDashboard.Name, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainDashboardsDashboard) GetName() string { return v.Name }
+
+// ListDashboardsSearchDomainRepository includes the requested fields of the GraphQL type Repository.
+// The GraphQL type's documentation follows.
+//
+// A repository stores ingested data, configures parsers and data retention policies.
+type ListDashboardsSearchDomainRepository struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	Dashboards []ListDashboardsSearchDomainDashboardsDashboard `json:"dashboards"`
+}
+
+// GetTypename returns ListDashboardsSearchDomainRepository.Typename, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainRepository) GetTypename() *string { return v.Typename }
+
+// GetDashboards returns ListDashboardsSearchDomainRepository.Dashboards, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainRepository) GetDashboards() []ListDashboardsSearchDomainDashboardsDashboard {
+	return v.Dashboards
+}
+
+// ListDashboardsSearchDomainView includes the requested fields of the GraphQL type View.
+// The GraphQL type's documentation follows.
+//
+// Represents information about a view, pulling data from one or several repositories.
+type ListDashboardsSearchDomainView struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	Dashboards []ListDashboardsSearchDomainDashboardsDashboard `json:"dashboards"`
+}
+
+// GetTypename returns ListDashboardsSearchDomainView.Typename, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainView) GetTypename() *string { return v.Typename }
+
+// GetDashboards returns ListDashboardsSearchDomainView.Dashboards, and is useful for accessing the field via an interface.
+func (v *ListDashboardsSearchDomainView) GetDashboards() []ListDashboardsSearchDomainDashboardsDashboard {
+	return v.Dashboards
+}
+
 // ListFilterAlertsResponse is returned by ListFilterAlerts on success.
 type ListFilterAlertsResponse struct {
 	// Stability: Long-term
@@ -15810,6 +16622,382 @@ func (v *ListSavedQueriesV2SearchDomainView) GetTypename() *string { return v.Ty
 // GetSavedQueries returns ListSavedQueriesV2SearchDomainView.SavedQueries, and is useful for accessing the field via an interface.
 func (v *ListSavedQueriesV2SearchDomainView) GetSavedQueries() []ListSavedQueriesV2SearchDomainSavedQueriesSavedQuery {
 	return v.SavedQueries
+}
+
+// ListScheduledReportsResponse is returned by ListScheduledReports on success.
+type ListScheduledReportsResponse struct {
+	// Stability: Long-term
+	SearchDomain ListScheduledReportsSearchDomain `json:"-"`
+}
+
+// GetSearchDomain returns ListScheduledReportsResponse.SearchDomain, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsResponse) GetSearchDomain() ListScheduledReportsSearchDomain {
+	return v.SearchDomain
+}
+
+func (v *ListScheduledReportsResponse) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*ListScheduledReportsResponse
+		SearchDomain json.RawMessage `json:"searchDomain"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.ListScheduledReportsResponse = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.SearchDomain
+		src := firstPass.SearchDomain
+		if len(src) != 0 && string(src) != "null" {
+			err = __unmarshalListScheduledReportsSearchDomain(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal ListScheduledReportsResponse.SearchDomain: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalListScheduledReportsResponse struct {
+	SearchDomain json.RawMessage `json:"searchDomain"`
+}
+
+func (v *ListScheduledReportsResponse) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *ListScheduledReportsResponse) __premarshalJSON() (*__premarshalListScheduledReportsResponse, error) {
+	var retval __premarshalListScheduledReportsResponse
+
+	{
+
+		dst := &retval.SearchDomain
+		src := v.SearchDomain
+		var err error
+		*dst, err = __marshalListScheduledReportsSearchDomain(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal ListScheduledReportsResponse.SearchDomain: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
+// ListScheduledReportsSearchDomain includes the requested fields of the GraphQL interface SearchDomain.
+//
+// ListScheduledReportsSearchDomain is implemented by the following types:
+// ListScheduledReportsSearchDomainRepository
+// ListScheduledReportsSearchDomainView
+// The GraphQL type's documentation follows.
+//
+// Common interface for Repositories and Views.
+type ListScheduledReportsSearchDomain interface {
+	implementsGraphQLInterfaceListScheduledReportsSearchDomain()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+	// GetScheduledReports returns the interface-field "scheduledReports" from its implementation.
+	// The GraphQL interface field's documentation follows.
+	//
+	// Common interface for Repositories and Views.
+	GetScheduledReports() []ListScheduledReportsSearchDomainScheduledReportsScheduledReport
+}
+
+func (v *ListScheduledReportsSearchDomainRepository) implementsGraphQLInterfaceListScheduledReportsSearchDomain() {
+}
+func (v *ListScheduledReportsSearchDomainView) implementsGraphQLInterfaceListScheduledReportsSearchDomain() {
+}
+
+func __unmarshalListScheduledReportsSearchDomain(b []byte, v *ListScheduledReportsSearchDomain) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Repository":
+		*v = new(ListScheduledReportsSearchDomainRepository)
+		return json.Unmarshal(b, *v)
+	case "View":
+		*v = new(ListScheduledReportsSearchDomainView)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing SearchDomain.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for ListScheduledReportsSearchDomain: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalListScheduledReportsSearchDomain(v *ListScheduledReportsSearchDomain) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *ListScheduledReportsSearchDomainRepository:
+		typename = "Repository"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*ListScheduledReportsSearchDomainRepository
+		}{typename, v}
+		return json.Marshal(result)
+	case *ListScheduledReportsSearchDomainView:
+		typename = "View"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*ListScheduledReportsSearchDomainView
+		}{typename, v}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for ListScheduledReportsSearchDomain: "%T"`, v)
+	}
+}
+
+// ListScheduledReportsSearchDomainRepository includes the requested fields of the GraphQL type Repository.
+// The GraphQL type's documentation follows.
+//
+// A repository stores ingested data, configures parsers and data retention policies.
+type ListScheduledReportsSearchDomainRepository struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledReports []ListScheduledReportsSearchDomainScheduledReportsScheduledReport `json:"scheduledReports"`
+}
+
+// GetTypename returns ListScheduledReportsSearchDomainRepository.Typename, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainRepository) GetTypename() *string { return v.Typename }
+
+// GetScheduledReports returns ListScheduledReportsSearchDomainRepository.ScheduledReports, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainRepository) GetScheduledReports() []ListScheduledReportsSearchDomainScheduledReportsScheduledReport {
+	return v.ScheduledReports
+}
+
+// ListScheduledReportsSearchDomainScheduledReportsScheduledReport includes the requested fields of the GraphQL type ScheduledReport.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled report
+type ListScheduledReportsSearchDomainScheduledReportsScheduledReport struct {
+	ScheduledReportDetails `json:"-"`
+}
+
+// GetId returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Id, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetId() string {
+	return v.ScheduledReportDetails.Id
+}
+
+// GetName returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Name, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetName() string {
+	return v.ScheduledReportDetails.Name
+}
+
+// GetDescription returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Description, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetDescription() string {
+	return v.ScheduledReportDetails.Description
+}
+
+// GetEnabled returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Enabled, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetEnabled() bool {
+	return v.ScheduledReportDetails.Enabled
+}
+
+// GetStatus returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Status, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetStatus() string {
+	return v.ScheduledReportDetails.Status
+}
+
+// GetIsPasswordDefined returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.IsPasswordDefined, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetIsPasswordDefined() bool {
+	return v.ScheduledReportDetails.IsPasswordDefined
+}
+
+// GetDashboardId returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.DashboardId, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetDashboardId() string {
+	return v.ScheduledReportDetails.DashboardId
+}
+
+// GetTimeIntervalStart returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.TimeIntervalStart, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetTimeIntervalStart() *string {
+	return v.ScheduledReportDetails.TimeIntervalStart
+}
+
+// GetLabels returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Labels, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetLabels() []string {
+	return v.ScheduledReportDetails.Labels
+}
+
+// GetRecipients returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Recipients, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetRecipients() []string {
+	return v.ScheduledReportDetails.Recipients
+}
+
+// GetTimeOfLastReportExecution returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.TimeOfLastReportExecution, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetTimeOfLastReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfLastReportExecution
+}
+
+// GetTimeOfNextPlannedReportExecution returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.TimeOfNextPlannedReportExecution, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetTimeOfNextPlannedReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+}
+
+// GetLastExecutionErrors returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.LastExecutionErrors, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetLastExecutionErrors() []string {
+	return v.ScheduledReportDetails.LastExecutionErrors
+}
+
+// GetLastExecutionWarnings returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.LastExecutionWarnings, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetLastExecutionWarnings() []string {
+	return v.ScheduledReportDetails.LastExecutionWarnings
+}
+
+// GetSchedule returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Schedule, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetSchedule() ScheduledReportDetailsSchedule {
+	return v.ScheduledReportDetails.Schedule
+}
+
+// GetParameters returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Parameters, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetParameters() []ScheduledReportDetailsParametersParameterValue {
+	return v.ScheduledReportDetails.Parameters
+}
+
+// GetLayout returns ListScheduledReportsSearchDomainScheduledReportsScheduledReport.Layout, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) GetLayout() ScheduledReportDetailsLayoutScheduledReportLayout {
+	return v.ScheduledReportDetails.Layout
+}
+
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*ListScheduledReportsSearchDomainScheduledReportsScheduledReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.ListScheduledReportsSearchDomainScheduledReportsScheduledReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.ScheduledReportDetails)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalListScheduledReportsSearchDomainScheduledReportsScheduledReport struct {
+	Id string `json:"id"`
+
+	Name string `json:"name"`
+
+	Description string `json:"description"`
+
+	Enabled bool `json:"enabled"`
+
+	Status string `json:"status"`
+
+	IsPasswordDefined bool `json:"isPasswordDefined"`
+
+	DashboardId string `json:"dashboardId"`
+
+	TimeIntervalStart *string `json:"timeIntervalStart"`
+
+	Labels []string `json:"labels"`
+
+	Recipients []string `json:"recipients"`
+
+	TimeOfLastReportExecution *int64 `json:"timeOfLastReportExecution"`
+
+	TimeOfNextPlannedReportExecution *int64 `json:"timeOfNextPlannedReportExecution"`
+
+	LastExecutionErrors []string `json:"lastExecutionErrors"`
+
+	LastExecutionWarnings []string `json:"lastExecutionWarnings"`
+
+	Schedule ScheduledReportDetailsSchedule `json:"schedule"`
+
+	Parameters []ScheduledReportDetailsParametersParameterValue `json:"parameters"`
+
+	Layout ScheduledReportDetailsLayoutScheduledReportLayout `json:"layout"`
+}
+
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *ListScheduledReportsSearchDomainScheduledReportsScheduledReport) __premarshalJSON() (*__premarshalListScheduledReportsSearchDomainScheduledReportsScheduledReport, error) {
+	var retval __premarshalListScheduledReportsSearchDomainScheduledReportsScheduledReport
+
+	retval.Id = v.ScheduledReportDetails.Id
+	retval.Name = v.ScheduledReportDetails.Name
+	retval.Description = v.ScheduledReportDetails.Description
+	retval.Enabled = v.ScheduledReportDetails.Enabled
+	retval.Status = v.ScheduledReportDetails.Status
+	retval.IsPasswordDefined = v.ScheduledReportDetails.IsPasswordDefined
+	retval.DashboardId = v.ScheduledReportDetails.DashboardId
+	retval.TimeIntervalStart = v.ScheduledReportDetails.TimeIntervalStart
+	retval.Labels = v.ScheduledReportDetails.Labels
+	retval.Recipients = v.ScheduledReportDetails.Recipients
+	retval.TimeOfLastReportExecution = v.ScheduledReportDetails.TimeOfLastReportExecution
+	retval.TimeOfNextPlannedReportExecution = v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+	retval.LastExecutionErrors = v.ScheduledReportDetails.LastExecutionErrors
+	retval.LastExecutionWarnings = v.ScheduledReportDetails.LastExecutionWarnings
+	retval.Schedule = v.ScheduledReportDetails.Schedule
+	retval.Parameters = v.ScheduledReportDetails.Parameters
+	retval.Layout = v.ScheduledReportDetails.Layout
+	return &retval, nil
+}
+
+// ListScheduledReportsSearchDomainView includes the requested fields of the GraphQL type View.
+// The GraphQL type's documentation follows.
+//
+// Represents information about a view, pulling data from one or several repositories.
+type ListScheduledReportsSearchDomainView struct {
+	Typename *string `json:"__typename"`
+	// Common interface for Repositories and Views.
+	ScheduledReports []ListScheduledReportsSearchDomainScheduledReportsScheduledReport `json:"scheduledReports"`
+}
+
+// GetTypename returns ListScheduledReportsSearchDomainView.Typename, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainView) GetTypename() *string { return v.Typename }
+
+// GetScheduledReports returns ListScheduledReportsSearchDomainView.ScheduledReports, and is useful for accessing the field via an interface.
+func (v *ListScheduledReportsSearchDomainView) GetScheduledReports() []ListScheduledReportsSearchDomainScheduledReportsScheduledReport {
+	return v.ScheduledReports
 }
 
 // ListScheduledSearchesResponse is returned by ListScheduledSearches on success.
@@ -19053,6 +20241,258 @@ type SavedQueryDetailsV2QueryHumioQuery struct {
 
 // GetQueryString returns SavedQueryDetailsV2QueryHumioQuery.QueryString, and is useful for accessing the field via an interface.
 func (v *SavedQueryDetailsV2QueryHumioQuery) GetQueryString() string { return v.QueryString }
+
+// ScheduledReportDetails includes the GraphQL fields of ScheduledReport requested by the fragment ScheduledReportDetails.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled report
+type ScheduledReportDetails struct {
+	// Id of the scheduled report.
+	// Stability: Long-term
+	Id string `json:"id"`
+	// Name of the scheduled report.
+	// Stability: Long-term
+	Name string `json:"name"`
+	// Description of the scheduled report.
+	// Stability: Long-term
+	Description string `json:"description"`
+	// Flag indicating whether the scheduled report is enabled.
+	// Stability: Long-term
+	Enabled bool `json:"enabled"`
+	// Status of the latest report execution.
+	// Stability: Long-term
+	Status string `json:"status"`
+	// Flag indicating whether a password is defined for the report.
+	// Stability: Long-term
+	IsPasswordDefined bool `json:"isPasswordDefined"`
+	// The id of the dashboard the report was created for.
+	// Stability: Long-term
+	DashboardId string `json:"dashboardId"`
+	// Start of the relative time interval for the dashboard.
+	// Stability: Long-term
+	TimeIntervalStart *string `json:"timeIntervalStart"`
+	// Labels attached to the scheduled report.
+	// Stability: Long-term
+	Labels []string `json:"labels"`
+	// List of recipients who should receive an email with the generated report.
+	// Stability: Long-term
+	Recipients []string `json:"recipients"`
+	// Unix timestamp for the last report execution. The timestamp only indicates an attempt, not if it was successful.
+	// Stability: Long-term
+	TimeOfLastReportExecution *int64 `json:"timeOfLastReportExecution"`
+	// Unix timestamp for the next planned report execution.
+	// Stability: Long-term
+	TimeOfNextPlannedReportExecution *int64 `json:"timeOfNextPlannedReportExecution"`
+	// Last errors encountered while generating the scheduled report.
+	// Stability: Long-term
+	LastExecutionErrors []string `json:"lastExecutionErrors"`
+	// Last warnings encountered while generating the scheduled report.
+	// Stability: Long-term
+	LastExecutionWarnings []string `json:"lastExecutionWarnings"`
+	// The schedule to run the report by.
+	// Stability: Long-term
+	Schedule ScheduledReportDetailsSchedule `json:"schedule"`
+	// List of parameter value configurations.
+	// Stability: Long-term
+	Parameters []ScheduledReportDetailsParametersParameterValue `json:"parameters"`
+	// Layout of the scheduled report.
+	// Stability: Long-term
+	Layout ScheduledReportDetailsLayoutScheduledReportLayout `json:"layout"`
+}
+
+// GetId returns ScheduledReportDetails.Id, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetId() string { return v.Id }
+
+// GetName returns ScheduledReportDetails.Name, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetName() string { return v.Name }
+
+// GetDescription returns ScheduledReportDetails.Description, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetDescription() string { return v.Description }
+
+// GetEnabled returns ScheduledReportDetails.Enabled, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetEnabled() bool { return v.Enabled }
+
+// GetStatus returns ScheduledReportDetails.Status, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetStatus() string { return v.Status }
+
+// GetIsPasswordDefined returns ScheduledReportDetails.IsPasswordDefined, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetIsPasswordDefined() bool { return v.IsPasswordDefined }
+
+// GetDashboardId returns ScheduledReportDetails.DashboardId, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetDashboardId() string { return v.DashboardId }
+
+// GetTimeIntervalStart returns ScheduledReportDetails.TimeIntervalStart, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetTimeIntervalStart() *string { return v.TimeIntervalStart }
+
+// GetLabels returns ScheduledReportDetails.Labels, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetLabels() []string { return v.Labels }
+
+// GetRecipients returns ScheduledReportDetails.Recipients, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetRecipients() []string { return v.Recipients }
+
+// GetTimeOfLastReportExecution returns ScheduledReportDetails.TimeOfLastReportExecution, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetTimeOfLastReportExecution() *int64 {
+	return v.TimeOfLastReportExecution
+}
+
+// GetTimeOfNextPlannedReportExecution returns ScheduledReportDetails.TimeOfNextPlannedReportExecution, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetTimeOfNextPlannedReportExecution() *int64 {
+	return v.TimeOfNextPlannedReportExecution
+}
+
+// GetLastExecutionErrors returns ScheduledReportDetails.LastExecutionErrors, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetLastExecutionErrors() []string { return v.LastExecutionErrors }
+
+// GetLastExecutionWarnings returns ScheduledReportDetails.LastExecutionWarnings, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetLastExecutionWarnings() []string { return v.LastExecutionWarnings }
+
+// GetSchedule returns ScheduledReportDetails.Schedule, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetSchedule() ScheduledReportDetailsSchedule { return v.Schedule }
+
+// GetParameters returns ScheduledReportDetails.Parameters, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetParameters() []ScheduledReportDetailsParametersParameterValue {
+	return v.Parameters
+}
+
+// GetLayout returns ScheduledReportDetails.Layout, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetails) GetLayout() ScheduledReportDetailsLayoutScheduledReportLayout {
+	return v.Layout
+}
+
+// ScheduledReportDetailsLayoutScheduledReportLayout includes the requested fields of the GraphQL type ScheduledReportLayout.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled report layout
+type ScheduledReportDetailsLayoutScheduledReportLayout struct {
+	// Paper size. Supported types are A4 and Letter.
+	// Stability: Long-term
+	PaperSize string `json:"paperSize"`
+	// Paper orientation. Supported types are Landscape and Portrait.
+	// Stability: Long-term
+	PaperOrientation string `json:"paperOrientation"`
+	// Paper layout. Supported types are List and Grid.
+	// Stability: Long-term
+	PaperLayout string `json:"paperLayout"`
+	// Flag indicating whether to show report description.
+	// Stability: Long-term
+	ShowDescription *bool `json:"showDescription"`
+	// Flag indicating whether to show title on frontpage.
+	// Stability: Long-term
+	ShowTitleFrontpage bool `json:"showTitleFrontpage"`
+	// Flag indicating whether to show parameters.
+	// Stability: Long-term
+	ShowParameters bool `json:"showParameters"`
+	// Max number of rows to display in tables.
+	// Stability: Long-term
+	MaxNumberOfRows int `json:"maxNumberOfRows"`
+	// Flag indicating whether to show title header.
+	// Stability: Long-term
+	ShowTitleHeader bool `json:"showTitleHeader"`
+	// Flag indicating whether to show export date.
+	// Stability: Long-term
+	ShowExportDate bool `json:"showExportDate"`
+	// Flag indicating whether to show footer page numbers.
+	// Stability: Long-term
+	FooterShowPageNumbers bool `json:"footerShowPageNumbers"`
+}
+
+// GetPaperSize returns ScheduledReportDetailsLayoutScheduledReportLayout.PaperSize, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetPaperSize() string { return v.PaperSize }
+
+// GetPaperOrientation returns ScheduledReportDetailsLayoutScheduledReportLayout.PaperOrientation, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetPaperOrientation() string {
+	return v.PaperOrientation
+}
+
+// GetPaperLayout returns ScheduledReportDetailsLayoutScheduledReportLayout.PaperLayout, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetPaperLayout() string {
+	return v.PaperLayout
+}
+
+// GetShowDescription returns ScheduledReportDetailsLayoutScheduledReportLayout.ShowDescription, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetShowDescription() *bool {
+	return v.ShowDescription
+}
+
+// GetShowTitleFrontpage returns ScheduledReportDetailsLayoutScheduledReportLayout.ShowTitleFrontpage, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetShowTitleFrontpage() bool {
+	return v.ShowTitleFrontpage
+}
+
+// GetShowParameters returns ScheduledReportDetailsLayoutScheduledReportLayout.ShowParameters, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetShowParameters() bool {
+	return v.ShowParameters
+}
+
+// GetMaxNumberOfRows returns ScheduledReportDetailsLayoutScheduledReportLayout.MaxNumberOfRows, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetMaxNumberOfRows() int {
+	return v.MaxNumberOfRows
+}
+
+// GetShowTitleHeader returns ScheduledReportDetailsLayoutScheduledReportLayout.ShowTitleHeader, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetShowTitleHeader() bool {
+	return v.ShowTitleHeader
+}
+
+// GetShowExportDate returns ScheduledReportDetailsLayoutScheduledReportLayout.ShowExportDate, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetShowExportDate() bool {
+	return v.ShowExportDate
+}
+
+// GetFooterShowPageNumbers returns ScheduledReportDetailsLayoutScheduledReportLayout.FooterShowPageNumbers, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsLayoutScheduledReportLayout) GetFooterShowPageNumbers() bool {
+	return v.FooterShowPageNumbers
+}
+
+// ScheduledReportDetailsParametersParameterValue includes the requested fields of the GraphQL type ParameterValue.
+// The GraphQL type's documentation follows.
+//
+// Parameter value configuration.
+type ScheduledReportDetailsParametersParameterValue struct {
+	// Id of the parameter.
+	// Stability: Long-term
+	Id string `json:"id"`
+	// Value of the parameter.
+	// Stability: Long-term
+	Value string `json:"value"`
+}
+
+// GetId returns ScheduledReportDetailsParametersParameterValue.Id, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsParametersParameterValue) GetId() string { return v.Id }
+
+// GetValue returns ScheduledReportDetailsParametersParameterValue.Value, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsParametersParameterValue) GetValue() string { return v.Value }
+
+// ScheduledReportDetailsSchedule includes the requested fields of the GraphQL type Schedule.
+// The GraphQL type's documentation follows.
+//
+// A scheduled report schedule properties
+type ScheduledReportDetailsSchedule struct {
+	// Cron pattern describing the schedule to execute the report on.
+	// Stability: Long-term
+	CronExpression string `json:"cronExpression"`
+	// Timezone of the schedule. Examples include UTC, Europe/Copenhagen.
+	// Stability: Long-term
+	TimeZone string `json:"timeZone"`
+	// Start date of the active period of the schedule.
+	// Stability: Long-term
+	StartDate int64 `json:"startDate"`
+	// Optional end date of the active period of the schedule.
+	// Stability: Long-term
+	EndDate *int64 `json:"endDate"`
+}
+
+// GetCronExpression returns ScheduledReportDetailsSchedule.CronExpression, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsSchedule) GetCronExpression() string { return v.CronExpression }
+
+// GetTimeZone returns ScheduledReportDetailsSchedule.TimeZone, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsSchedule) GetTimeZone() string { return v.TimeZone }
+
+// GetStartDate returns ScheduledReportDetailsSchedule.StartDate, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsSchedule) GetStartDate() int64 { return v.StartDate }
+
+// GetEndDate returns ScheduledReportDetailsSchedule.EndDate, and is useful for accessing the field via an interface.
+func (v *ScheduledReportDetailsSchedule) GetEndDate() *int64 { return v.EndDate }
 
 // ScheduledSearchDetails includes the GraphQL fields of ScheduledSearch requested by the fragment ScheduledSearchDetails.
 // The GraphQL type's documentation follows.
@@ -23067,6 +24507,370 @@ func (v *UpdateSavedQueryV2UpdateSavedQueryUpdateSavedQueryPayloadSavedQuery) __
 	return &retval, nil
 }
 
+// Data for updating a scheduled report.
+type UpdateScheduledReportInput struct {
+	// Data for updating a scheduled report.
+	ViewName string `json:"viewName"`
+	// Data for updating a scheduled report.
+	Id string `json:"id"`
+	// Data for updating a scheduled report.
+	Name *string `json:"name"`
+	// Data for updating a scheduled report.
+	Password *string `json:"password"`
+	// Data for updating a scheduled report.
+	Enabled *bool `json:"enabled"`
+	// Data for updating a scheduled report.
+	Description *string `json:"description"`
+	// Data for updating a scheduled report.
+	DashboardId *string `json:"dashboardId"`
+	// Data for updating a scheduled report.
+	TimeIntervalFrom *string `json:"timeIntervalFrom"`
+	// Data for updating a scheduled report.
+	Schedule *UpdateScheduledReportScheduleInput `json:"schedule"`
+	// Data for updating a scheduled report.
+	Labels []string `json:"labels"`
+	// Data for updating a scheduled report.
+	Parameters []UpdateScheduledReportParameterValueInput `json:"parameters"`
+	// Data for updating a scheduled report.
+	Recipients []string `json:"recipients"`
+	// Data for updating a scheduled report.
+	Layout *UpdateScheduledReportLayoutInput `json:"layout"`
+}
+
+// GetViewName returns UpdateScheduledReportInput.ViewName, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetViewName() string { return v.ViewName }
+
+// GetId returns UpdateScheduledReportInput.Id, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetId() string { return v.Id }
+
+// GetName returns UpdateScheduledReportInput.Name, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetName() *string { return v.Name }
+
+// GetPassword returns UpdateScheduledReportInput.Password, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetPassword() *string { return v.Password }
+
+// GetEnabled returns UpdateScheduledReportInput.Enabled, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetEnabled() *bool { return v.Enabled }
+
+// GetDescription returns UpdateScheduledReportInput.Description, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetDescription() *string { return v.Description }
+
+// GetDashboardId returns UpdateScheduledReportInput.DashboardId, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetDashboardId() *string { return v.DashboardId }
+
+// GetTimeIntervalFrom returns UpdateScheduledReportInput.TimeIntervalFrom, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetTimeIntervalFrom() *string { return v.TimeIntervalFrom }
+
+// GetSchedule returns UpdateScheduledReportInput.Schedule, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetSchedule() *UpdateScheduledReportScheduleInput {
+	return v.Schedule
+}
+
+// GetLabels returns UpdateScheduledReportInput.Labels, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetLabels() []string { return v.Labels }
+
+// GetParameters returns UpdateScheduledReportInput.Parameters, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetParameters() []UpdateScheduledReportParameterValueInput {
+	return v.Parameters
+}
+
+// GetRecipients returns UpdateScheduledReportInput.Recipients, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetRecipients() []string { return v.Recipients }
+
+// GetLayout returns UpdateScheduledReportInput.Layout, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportInput) GetLayout() *UpdateScheduledReportLayoutInput { return v.Layout }
+
+// Layout of the scheduled report.
+type UpdateScheduledReportLayoutInput struct {
+	// Layout of the scheduled report.
+	PaperSize *string `json:"paperSize"`
+	// Layout of the scheduled report.
+	PaperOrientation *string `json:"paperOrientation"`
+	// Layout of the scheduled report.
+	PaperLayout *string `json:"paperLayout"`
+	// Layout of the scheduled report.
+	ShowDescription *bool `json:"showDescription"`
+	// Layout of the scheduled report.
+	ShowTitleFrontpage *bool `json:"showTitleFrontpage"`
+	// Layout of the scheduled report.
+	ShowParameters *bool `json:"showParameters"`
+	// Layout of the scheduled report.
+	MaxNumberOfRows *int `json:"maxNumberOfRows"`
+	// Layout of the scheduled report.
+	ShowTitleHeader *bool `json:"showTitleHeader"`
+	// Layout of the scheduled report.
+	ShowExportDate *bool `json:"showExportDate"`
+	// Layout of the scheduled report.
+	FooterShowPageNumbers *bool `json:"footerShowPageNumbers"`
+}
+
+// GetPaperSize returns UpdateScheduledReportLayoutInput.PaperSize, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetPaperSize() *string { return v.PaperSize }
+
+// GetPaperOrientation returns UpdateScheduledReportLayoutInput.PaperOrientation, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetPaperOrientation() *string { return v.PaperOrientation }
+
+// GetPaperLayout returns UpdateScheduledReportLayoutInput.PaperLayout, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetPaperLayout() *string { return v.PaperLayout }
+
+// GetShowDescription returns UpdateScheduledReportLayoutInput.ShowDescription, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetShowDescription() *bool { return v.ShowDescription }
+
+// GetShowTitleFrontpage returns UpdateScheduledReportLayoutInput.ShowTitleFrontpage, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetShowTitleFrontpage() *bool { return v.ShowTitleFrontpage }
+
+// GetShowParameters returns UpdateScheduledReportLayoutInput.ShowParameters, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetShowParameters() *bool { return v.ShowParameters }
+
+// GetMaxNumberOfRows returns UpdateScheduledReportLayoutInput.MaxNumberOfRows, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetMaxNumberOfRows() *int { return v.MaxNumberOfRows }
+
+// GetShowTitleHeader returns UpdateScheduledReportLayoutInput.ShowTitleHeader, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetShowTitleHeader() *bool { return v.ShowTitleHeader }
+
+// GetShowExportDate returns UpdateScheduledReportLayoutInput.ShowExportDate, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetShowExportDate() *bool { return v.ShowExportDate }
+
+// GetFooterShowPageNumbers returns UpdateScheduledReportLayoutInput.FooterShowPageNumbers, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportLayoutInput) GetFooterShowPageNumbers() *bool {
+	return v.FooterShowPageNumbers
+}
+
+// List of parameter value configurations.
+type UpdateScheduledReportParameterValueInput struct {
+	// List of parameter value configurations.
+	Id string `json:"id"`
+	// List of parameter value configurations.
+	Value string `json:"value"`
+}
+
+// GetId returns UpdateScheduledReportParameterValueInput.Id, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportParameterValueInput) GetId() string { return v.Id }
+
+// GetValue returns UpdateScheduledReportParameterValueInput.Value, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportParameterValueInput) GetValue() string { return v.Value }
+
+// UpdateScheduledReportResponse is returned by UpdateScheduledReport on success.
+type UpdateScheduledReportResponse struct {
+	// Update a scheduled report. Only the supplied property values are updated.
+	// Stability: Long-term
+	UpdateScheduledReport UpdateScheduledReportUpdateScheduledReport `json:"updateScheduledReport"`
+}
+
+// GetUpdateScheduledReport returns UpdateScheduledReportResponse.UpdateScheduledReport, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportResponse) GetUpdateScheduledReport() UpdateScheduledReportUpdateScheduledReport {
+	return v.UpdateScheduledReport
+}
+
+// The schedule to run the report by.
+type UpdateScheduledReportScheduleInput struct {
+	// The schedule to run the report by.
+	CronExpression string `json:"cronExpression"`
+	// The schedule to run the report by.
+	TimeZone string `json:"timeZone"`
+	// The schedule to run the report by.
+	StartDate int64 `json:"startDate"`
+	// The schedule to run the report by.
+	EndDate *int64 `json:"endDate"`
+}
+
+// GetCronExpression returns UpdateScheduledReportScheduleInput.CronExpression, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportScheduleInput) GetCronExpression() string { return v.CronExpression }
+
+// GetTimeZone returns UpdateScheduledReportScheduleInput.TimeZone, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportScheduleInput) GetTimeZone() string { return v.TimeZone }
+
+// GetStartDate returns UpdateScheduledReportScheduleInput.StartDate, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportScheduleInput) GetStartDate() int64 { return v.StartDate }
+
+// GetEndDate returns UpdateScheduledReportScheduleInput.EndDate, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportScheduleInput) GetEndDate() *int64 { return v.EndDate }
+
+// UpdateScheduledReportUpdateScheduledReport includes the requested fields of the GraphQL type ScheduledReport.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled report
+type UpdateScheduledReportUpdateScheduledReport struct {
+	ScheduledReportDetails `json:"-"`
+}
+
+// GetId returns UpdateScheduledReportUpdateScheduledReport.Id, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetId() string {
+	return v.ScheduledReportDetails.Id
+}
+
+// GetName returns UpdateScheduledReportUpdateScheduledReport.Name, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetName() string {
+	return v.ScheduledReportDetails.Name
+}
+
+// GetDescription returns UpdateScheduledReportUpdateScheduledReport.Description, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetDescription() string {
+	return v.ScheduledReportDetails.Description
+}
+
+// GetEnabled returns UpdateScheduledReportUpdateScheduledReport.Enabled, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetEnabled() bool {
+	return v.ScheduledReportDetails.Enabled
+}
+
+// GetStatus returns UpdateScheduledReportUpdateScheduledReport.Status, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetStatus() string {
+	return v.ScheduledReportDetails.Status
+}
+
+// GetIsPasswordDefined returns UpdateScheduledReportUpdateScheduledReport.IsPasswordDefined, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetIsPasswordDefined() bool {
+	return v.ScheduledReportDetails.IsPasswordDefined
+}
+
+// GetDashboardId returns UpdateScheduledReportUpdateScheduledReport.DashboardId, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetDashboardId() string {
+	return v.ScheduledReportDetails.DashboardId
+}
+
+// GetTimeIntervalStart returns UpdateScheduledReportUpdateScheduledReport.TimeIntervalStart, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetTimeIntervalStart() *string {
+	return v.ScheduledReportDetails.TimeIntervalStart
+}
+
+// GetLabels returns UpdateScheduledReportUpdateScheduledReport.Labels, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetLabels() []string {
+	return v.ScheduledReportDetails.Labels
+}
+
+// GetRecipients returns UpdateScheduledReportUpdateScheduledReport.Recipients, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetRecipients() []string {
+	return v.ScheduledReportDetails.Recipients
+}
+
+// GetTimeOfLastReportExecution returns UpdateScheduledReportUpdateScheduledReport.TimeOfLastReportExecution, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetTimeOfLastReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfLastReportExecution
+}
+
+// GetTimeOfNextPlannedReportExecution returns UpdateScheduledReportUpdateScheduledReport.TimeOfNextPlannedReportExecution, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetTimeOfNextPlannedReportExecution() *int64 {
+	return v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+}
+
+// GetLastExecutionErrors returns UpdateScheduledReportUpdateScheduledReport.LastExecutionErrors, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetLastExecutionErrors() []string {
+	return v.ScheduledReportDetails.LastExecutionErrors
+}
+
+// GetLastExecutionWarnings returns UpdateScheduledReportUpdateScheduledReport.LastExecutionWarnings, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetLastExecutionWarnings() []string {
+	return v.ScheduledReportDetails.LastExecutionWarnings
+}
+
+// GetSchedule returns UpdateScheduledReportUpdateScheduledReport.Schedule, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetSchedule() ScheduledReportDetailsSchedule {
+	return v.ScheduledReportDetails.Schedule
+}
+
+// GetParameters returns UpdateScheduledReportUpdateScheduledReport.Parameters, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetParameters() []ScheduledReportDetailsParametersParameterValue {
+	return v.ScheduledReportDetails.Parameters
+}
+
+// GetLayout returns UpdateScheduledReportUpdateScheduledReport.Layout, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledReportUpdateScheduledReport) GetLayout() ScheduledReportDetailsLayoutScheduledReportLayout {
+	return v.ScheduledReportDetails.Layout
+}
+
+func (v *UpdateScheduledReportUpdateScheduledReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UpdateScheduledReportUpdateScheduledReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UpdateScheduledReportUpdateScheduledReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.ScheduledReportDetails)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUpdateScheduledReportUpdateScheduledReport struct {
+	Id string `json:"id"`
+
+	Name string `json:"name"`
+
+	Description string `json:"description"`
+
+	Enabled bool `json:"enabled"`
+
+	Status string `json:"status"`
+
+	IsPasswordDefined bool `json:"isPasswordDefined"`
+
+	DashboardId string `json:"dashboardId"`
+
+	TimeIntervalStart *string `json:"timeIntervalStart"`
+
+	Labels []string `json:"labels"`
+
+	Recipients []string `json:"recipients"`
+
+	TimeOfLastReportExecution *int64 `json:"timeOfLastReportExecution"`
+
+	TimeOfNextPlannedReportExecution *int64 `json:"timeOfNextPlannedReportExecution"`
+
+	LastExecutionErrors []string `json:"lastExecutionErrors"`
+
+	LastExecutionWarnings []string `json:"lastExecutionWarnings"`
+
+	Schedule ScheduledReportDetailsSchedule `json:"schedule"`
+
+	Parameters []ScheduledReportDetailsParametersParameterValue `json:"parameters"`
+
+	Layout ScheduledReportDetailsLayoutScheduledReportLayout `json:"layout"`
+}
+
+func (v *UpdateScheduledReportUpdateScheduledReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UpdateScheduledReportUpdateScheduledReport) __premarshalJSON() (*__premarshalUpdateScheduledReportUpdateScheduledReport, error) {
+	var retval __premarshalUpdateScheduledReportUpdateScheduledReport
+
+	retval.Id = v.ScheduledReportDetails.Id
+	retval.Name = v.ScheduledReportDetails.Name
+	retval.Description = v.ScheduledReportDetails.Description
+	retval.Enabled = v.ScheduledReportDetails.Enabled
+	retval.Status = v.ScheduledReportDetails.Status
+	retval.IsPasswordDefined = v.ScheduledReportDetails.IsPasswordDefined
+	retval.DashboardId = v.ScheduledReportDetails.DashboardId
+	retval.TimeIntervalStart = v.ScheduledReportDetails.TimeIntervalStart
+	retval.Labels = v.ScheduledReportDetails.Labels
+	retval.Recipients = v.ScheduledReportDetails.Recipients
+	retval.TimeOfLastReportExecution = v.ScheduledReportDetails.TimeOfLastReportExecution
+	retval.TimeOfNextPlannedReportExecution = v.ScheduledReportDetails.TimeOfNextPlannedReportExecution
+	retval.LastExecutionErrors = v.ScheduledReportDetails.LastExecutionErrors
+	retval.LastExecutionWarnings = v.ScheduledReportDetails.LastExecutionWarnings
+	retval.Schedule = v.ScheduledReportDetails.Schedule
+	retval.Parameters = v.ScheduledReportDetails.Parameters
+	retval.Layout = v.ScheduledReportDetails.Layout
+	return &retval, nil
+}
+
 // UpdateScheduledSearchResponse is returned by UpdateScheduledSearch on success.
 type UpdateScheduledSearchResponse struct {
 	// Update a scheduled search.
@@ -23462,6 +25266,215 @@ func (v *UpdateScheduledSearchV2UpdateScheduledSearchV2ScheduledSearch) __premar
 		if err != nil {
 			return nil, fmt.Errorf(
 				"unable to marshal UpdateScheduledSearchV2UpdateScheduledSearchV2ScheduledSearch.ScheduledSearchDetailsV2.QueryOwnership: %w", err)
+		}
+	}
+	return &retval, nil
+}
+
+// UpdateScheduledSearchV3Response is returned by UpdateScheduledSearchV3 on success.
+type UpdateScheduledSearchV3Response struct {
+	// Update a scheduled search.
+	// Stability: Long-term
+	UpdateScheduledSearchV3 UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch `json:"updateScheduledSearchV3"`
+}
+
+// GetUpdateScheduledSearchV3 returns UpdateScheduledSearchV3Response.UpdateScheduledSearchV3, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3Response) GetUpdateScheduledSearchV3() UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch {
+	return v.UpdateScheduledSearchV3
+}
+
+// UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch includes the requested fields of the GraphQL type ScheduledSearch.
+// The GraphQL type's documentation follows.
+//
+// Information about a scheduled search
+type UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch struct {
+	ScheduledSearchDetailsV2 `json:"-"`
+}
+
+// GetId returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Id, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetId() string {
+	return v.ScheduledSearchDetailsV2.Id
+}
+
+// GetName returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Name, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetName() string {
+	return v.ScheduledSearchDetailsV2.Name
+}
+
+// GetDescription returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Description, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetDescription() *string {
+	return v.ScheduledSearchDetailsV2.Description
+}
+
+// GetQueryString returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryString, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryString() string {
+	return v.ScheduledSearchDetailsV2.QueryString
+}
+
+// GetSearchIntervalSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.SearchIntervalSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSearchIntervalSeconds() int64 {
+	return v.ScheduledSearchDetailsV2.SearchIntervalSeconds
+}
+
+// GetSearchIntervalOffsetSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.SearchIntervalOffsetSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSearchIntervalOffsetSeconds() *int64 {
+	return v.ScheduledSearchDetailsV2.SearchIntervalOffsetSeconds
+}
+
+// GetMaxWaitTimeSeconds returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.MaxWaitTimeSeconds, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetMaxWaitTimeSeconds() *int64 {
+	return v.ScheduledSearchDetailsV2.MaxWaitTimeSeconds
+}
+
+// GetTimeZone returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.TimeZone, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetTimeZone() string {
+	return v.ScheduledSearchDetailsV2.TimeZone
+}
+
+// GetSchedule returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Schedule, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetSchedule() string {
+	return v.ScheduledSearchDetailsV2.Schedule
+}
+
+// GetBackfillLimitV2 returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.BackfillLimitV2, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetBackfillLimitV2() *int {
+	return v.ScheduledSearchDetailsV2.BackfillLimitV2
+}
+
+// GetQueryTimestampType returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryTimestampType, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryTimestampType() QueryTimestampType {
+	return v.ScheduledSearchDetailsV2.QueryTimestampType
+}
+
+// GetEnabled returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Enabled, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetEnabled() bool {
+	return v.ScheduledSearchDetailsV2.Enabled
+}
+
+// GetLabels returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.Labels, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetLabels() []string {
+	return v.ScheduledSearchDetailsV2.Labels
+}
+
+// GetActionsV2 returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ActionsV2, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetActionsV2() []SharedActionNameType {
+	return v.ScheduledSearchDetailsV2.ActionsV2
+}
+
+// GetQueryOwnership returns UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.QueryOwnership, and is useful for accessing the field via an interface.
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) GetQueryOwnership() SharedQueryOwnershipType {
+	return v.ScheduledSearchDetailsV2.QueryOwnership
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.ScheduledSearchDetailsV2)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch struct {
+	Id string `json:"id"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	QueryString string `json:"queryString"`
+
+	SearchIntervalSeconds int64 `json:"searchIntervalSeconds"`
+
+	SearchIntervalOffsetSeconds *int64 `json:"searchIntervalOffsetSeconds"`
+
+	MaxWaitTimeSeconds *int64 `json:"maxWaitTimeSeconds"`
+
+	TimeZone string `json:"timeZone"`
+
+	Schedule string `json:"schedule"`
+
+	BackfillLimitV2 *int `json:"backfillLimitV2"`
+
+	QueryTimestampType QueryTimestampType `json:"queryTimestampType"`
+
+	Enabled bool `json:"enabled"`
+
+	Labels []string `json:"labels"`
+
+	ActionsV2 []json.RawMessage `json:"actionsV2"`
+
+	QueryOwnership json.RawMessage `json:"queryOwnership"`
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch) __premarshalJSON() (*__premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch, error) {
+	var retval __premarshalUpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch
+
+	retval.Id = v.ScheduledSearchDetailsV2.Id
+	retval.Name = v.ScheduledSearchDetailsV2.Name
+	retval.Description = v.ScheduledSearchDetailsV2.Description
+	retval.QueryString = v.ScheduledSearchDetailsV2.QueryString
+	retval.SearchIntervalSeconds = v.ScheduledSearchDetailsV2.SearchIntervalSeconds
+	retval.SearchIntervalOffsetSeconds = v.ScheduledSearchDetailsV2.SearchIntervalOffsetSeconds
+	retval.MaxWaitTimeSeconds = v.ScheduledSearchDetailsV2.MaxWaitTimeSeconds
+	retval.TimeZone = v.ScheduledSearchDetailsV2.TimeZone
+	retval.Schedule = v.ScheduledSearchDetailsV2.Schedule
+	retval.BackfillLimitV2 = v.ScheduledSearchDetailsV2.BackfillLimitV2
+	retval.QueryTimestampType = v.ScheduledSearchDetailsV2.QueryTimestampType
+	retval.Enabled = v.ScheduledSearchDetailsV2.Enabled
+	retval.Labels = v.ScheduledSearchDetailsV2.Labels
+	{
+
+		dst := &retval.ActionsV2
+		src := v.ScheduledSearchDetailsV2.ActionsV2
+		*dst = make(
+			[]json.RawMessage,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			var err error
+			*dst, err = __marshalSharedActionNameType(
+				&src)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"unable to marshal UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ScheduledSearchDetailsV2.ActionsV2: %w", err)
+			}
+		}
+	}
+	{
+
+		dst := &retval.QueryOwnership
+		src := v.ScheduledSearchDetailsV2.QueryOwnership
+		var err error
+		*dst, err = __marshalSharedQueryOwnershipType(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal UpdateScheduledSearchV3UpdateScheduledSearchV3ScheduledSearch.ScheduledSearchDetailsV2.QueryOwnership: %w", err)
 		}
 	}
 	return &retval, nil
@@ -25060,6 +27073,14 @@ func (v *__CreateSavedQueryV2Input) GetDescription() *string { return v.Descript
 // GetLabels returns __CreateSavedQueryV2Input.Labels, and is useful for accessing the field via an interface.
 func (v *__CreateSavedQueryV2Input) GetLabels() []string { return v.Labels }
 
+// __CreateScheduledReportInput is used internally by genqlient
+type __CreateScheduledReportInput struct {
+	Input CreateScheduledReportInput `json:"Input"`
+}
+
+// GetInput returns __CreateScheduledReportInput.Input, and is useful for accessing the field via an interface.
+func (v *__CreateScheduledReportInput) GetInput() CreateScheduledReportInput { return v.Input }
+
 // __CreateScheduledSearchInput is used internally by genqlient
 type __CreateScheduledSearchInput struct {
 	SearchDomainName   string              `json:"SearchDomainName"`
@@ -25494,6 +27515,18 @@ func (v *__DeleteSavedQueryInput) GetViewName() string { return v.ViewName }
 // GetSavedQueryID returns __DeleteSavedQueryInput.SavedQueryID, and is useful for accessing the field via an interface.
 func (v *__DeleteSavedQueryInput) GetSavedQueryID() string { return v.SavedQueryID }
 
+// __DeleteScheduledReportInput is used internally by genqlient
+type __DeleteScheduledReportInput struct {
+	SearchDomainName  string `json:"SearchDomainName"`
+	ScheduledReportID string `json:"ScheduledReportID"`
+}
+
+// GetSearchDomainName returns __DeleteScheduledReportInput.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__DeleteScheduledReportInput) GetSearchDomainName() string { return v.SearchDomainName }
+
+// GetScheduledReportID returns __DeleteScheduledReportInput.ScheduledReportID, and is useful for accessing the field via an interface.
+func (v *__DeleteScheduledReportInput) GetScheduledReportID() string { return v.ScheduledReportID }
+
 // __DeleteScheduledSearchByIDInput is used internally by genqlient
 type __DeleteScheduledSearchByIDInput struct {
 	SearchDomainName  string `json:"SearchDomainName"`
@@ -25700,6 +27733,22 @@ func (v *__GetScheduledSearchByIDV2Input) GetSearchDomainName() string { return 
 // GetScheduledSearchID returns __GetScheduledSearchByIDV2Input.ScheduledSearchID, and is useful for accessing the field via an interface.
 func (v *__GetScheduledSearchByIDV2Input) GetScheduledSearchID() string { return v.ScheduledSearchID }
 
+// __GetScheduledSearchTriggerOnEmptyResultV3Input is used internally by genqlient
+type __GetScheduledSearchTriggerOnEmptyResultV3Input struct {
+	SearchDomainName  string `json:"SearchDomainName"`
+	ScheduledSearchID string `json:"ScheduledSearchID"`
+}
+
+// GetSearchDomainName returns __GetScheduledSearchTriggerOnEmptyResultV3Input.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__GetScheduledSearchTriggerOnEmptyResultV3Input) GetSearchDomainName() string {
+	return v.SearchDomainName
+}
+
+// GetScheduledSearchID returns __GetScheduledSearchTriggerOnEmptyResultV3Input.ScheduledSearchID, and is useful for accessing the field via an interface.
+func (v *__GetScheduledSearchTriggerOnEmptyResultV3Input) GetScheduledSearchID() string {
+	return v.ScheduledSearchID
+}
+
 // __GetSearchDomainInput is used internally by genqlient
 type __GetSearchDomainInput struct {
 	SearchDomainName string `json:"SearchDomainName"`
@@ -25764,6 +27813,14 @@ type __ListAlertsInput struct {
 // GetSearchDomainName returns __ListAlertsInput.SearchDomainName, and is useful for accessing the field via an interface.
 func (v *__ListAlertsInput) GetSearchDomainName() string { return v.SearchDomainName }
 
+// __ListDashboardsInput is used internally by genqlient
+type __ListDashboardsInput struct {
+	SearchDomainName string `json:"SearchDomainName"`
+}
+
+// GetSearchDomainName returns __ListDashboardsInput.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__ListDashboardsInput) GetSearchDomainName() string { return v.SearchDomainName }
+
 // __ListFilterAlertsInput is used internally by genqlient
 type __ListFilterAlertsInput struct {
 	SearchDomainName string `json:"SearchDomainName"`
@@ -25803,6 +27860,14 @@ type __ListSavedQueriesV2Input struct {
 
 // GetViewName returns __ListSavedQueriesV2Input.ViewName, and is useful for accessing the field via an interface.
 func (v *__ListSavedQueriesV2Input) GetViewName() string { return v.ViewName }
+
+// __ListScheduledReportsInput is used internally by genqlient
+type __ListScheduledReportsInput struct {
+	SearchDomainName string `json:"SearchDomainName"`
+}
+
+// GetSearchDomainName returns __ListScheduledReportsInput.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__ListScheduledReportsInput) GetSearchDomainName() string { return v.SearchDomainName }
 
 // __ListScheduledSearchesInput is used internally by genqlient
 type __ListScheduledSearchesInput struct {
@@ -26564,6 +28629,14 @@ func (v *__UpdateSavedQueryV2Input) GetDescription() *string { return v.Descript
 // GetLabels returns __UpdateSavedQueryV2Input.Labels, and is useful for accessing the field via an interface.
 func (v *__UpdateSavedQueryV2Input) GetLabels() []string { return v.Labels }
 
+// __UpdateScheduledReportInput is used internally by genqlient
+type __UpdateScheduledReportInput struct {
+	Input UpdateScheduledReportInput `json:"Input"`
+}
+
+// GetInput returns __UpdateScheduledReportInput.Input, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledReportInput) GetInput() UpdateScheduledReportInput { return v.Input }
+
 // __UpdateScheduledSearchInput is used internally by genqlient
 type __UpdateScheduledSearchInput struct {
 	SearchDomainName   string              `json:"SearchDomainName"`
@@ -26699,6 +28772,88 @@ func (v *__UpdateScheduledSearchV2Input) GetLabels() []string { return v.Labels 
 
 // GetQueryOwnershipType returns __UpdateScheduledSearchV2Input.QueryOwnershipType, and is useful for accessing the field via an interface.
 func (v *__UpdateScheduledSearchV2Input) GetQueryOwnershipType() QueryOwnershipType {
+	return v.QueryOwnershipType
+}
+
+// __UpdateScheduledSearchV3Input is used internally by genqlient
+type __UpdateScheduledSearchV3Input struct {
+	SearchDomainName            string             `json:"SearchDomainName"`
+	ID                          string             `json:"ID"`
+	Name                        string             `json:"Name"`
+	Description                 *string            `json:"Description"`
+	QueryString                 string             `json:"QueryString"`
+	SearchIntervalSeconds       int64              `json:"SearchIntervalSeconds"`
+	SearchIntervalOffsetSeconds *int64             `json:"SearchIntervalOffsetSeconds"`
+	MaxWaitTimeSeconds          *int64             `json:"MaxWaitTimeSeconds"`
+	QueryTimestampType          QueryTimestampType `json:"QueryTimestampType"`
+	Schedule                    string             `json:"Schedule"`
+	TimeZone                    string             `json:"TimeZone"`
+	BackfillLimit               *int               `json:"BackfillLimit"`
+	Enabled                     bool               `json:"Enabled"`
+	TriggerOnEmptyResult        bool               `json:"TriggerOnEmptyResult"`
+	ActionIdsOrNames            []string           `json:"ActionIdsOrNames"`
+	Labels                      []string           `json:"Labels"`
+	QueryOwnershipType          QueryOwnershipType `json:"QueryOwnershipType"`
+}
+
+// GetSearchDomainName returns __UpdateScheduledSearchV3Input.SearchDomainName, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchDomainName() string { return v.SearchDomainName }
+
+// GetID returns __UpdateScheduledSearchV3Input.ID, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetID() string { return v.ID }
+
+// GetName returns __UpdateScheduledSearchV3Input.Name, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetName() string { return v.Name }
+
+// GetDescription returns __UpdateScheduledSearchV3Input.Description, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetDescription() *string { return v.Description }
+
+// GetQueryString returns __UpdateScheduledSearchV3Input.QueryString, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryString() string { return v.QueryString }
+
+// GetSearchIntervalSeconds returns __UpdateScheduledSearchV3Input.SearchIntervalSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchIntervalSeconds() int64 {
+	return v.SearchIntervalSeconds
+}
+
+// GetSearchIntervalOffsetSeconds returns __UpdateScheduledSearchV3Input.SearchIntervalOffsetSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSearchIntervalOffsetSeconds() *int64 {
+	return v.SearchIntervalOffsetSeconds
+}
+
+// GetMaxWaitTimeSeconds returns __UpdateScheduledSearchV3Input.MaxWaitTimeSeconds, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetMaxWaitTimeSeconds() *int64 { return v.MaxWaitTimeSeconds }
+
+// GetQueryTimestampType returns __UpdateScheduledSearchV3Input.QueryTimestampType, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryTimestampType() QueryTimestampType {
+	return v.QueryTimestampType
+}
+
+// GetSchedule returns __UpdateScheduledSearchV3Input.Schedule, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetSchedule() string { return v.Schedule }
+
+// GetTimeZone returns __UpdateScheduledSearchV3Input.TimeZone, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetTimeZone() string { return v.TimeZone }
+
+// GetBackfillLimit returns __UpdateScheduledSearchV3Input.BackfillLimit, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetBackfillLimit() *int { return v.BackfillLimit }
+
+// GetEnabled returns __UpdateScheduledSearchV3Input.Enabled, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetEnabled() bool { return v.Enabled }
+
+// GetTriggerOnEmptyResult returns __UpdateScheduledSearchV3Input.TriggerOnEmptyResult, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetTriggerOnEmptyResult() bool {
+	return v.TriggerOnEmptyResult
+}
+
+// GetActionIdsOrNames returns __UpdateScheduledSearchV3Input.ActionIdsOrNames, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetActionIdsOrNames() []string { return v.ActionIdsOrNames }
+
+// GetLabels returns __UpdateScheduledSearchV3Input.Labels, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetLabels() []string { return v.Labels }
+
+// GetQueryOwnershipType returns __UpdateScheduledSearchV3Input.QueryOwnershipType, and is useful for accessing the field via an interface.
+func (v *__UpdateScheduledSearchV3Input) GetQueryOwnershipType() QueryOwnershipType {
 	return v.QueryOwnershipType
 }
 
@@ -28269,6 +30424,78 @@ func CreateSavedQueryV2(
 	return data_, err_
 }
 
+// The mutation executed by CreateScheduledReport.
+const CreateScheduledReport_Operation = `
+mutation CreateScheduledReport ($Input: CreateScheduledReportInput!) {
+	createScheduledReport(input: $Input) {
+		... ScheduledReportDetails
+	}
+}
+fragment ScheduledReportDetails on ScheduledReport {
+	id
+	name
+	description
+	enabled
+	status
+	isPasswordDefined
+	dashboardId
+	timeIntervalStart
+	labels
+	recipients
+	timeOfLastReportExecution
+	timeOfNextPlannedReportExecution
+	lastExecutionErrors
+	lastExecutionWarnings
+	schedule {
+		cronExpression
+		timeZone
+		startDate
+		endDate
+	}
+	parameters {
+		id
+		value
+	}
+	layout {
+		paperSize
+		paperOrientation
+		paperLayout
+		showDescription
+		showTitleFrontpage
+		showParameters
+		maxNumberOfRows
+		showTitleHeader
+		showExportDate
+		footerShowPageNumbers
+	}
+}
+`
+
+func CreateScheduledReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	Input CreateScheduledReportInput,
+) (data_ *CreateScheduledReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CreateScheduledReport",
+		Query:  CreateScheduledReport_Operation,
+		Variables: &__CreateScheduledReportInput{
+			Input: Input,
+		},
+	}
+
+	data_ = &CreateScheduledReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by CreateScheduledSearch.
 const CreateScheduledSearch_Operation = `
 mutation CreateScheduledSearch ($SearchDomainName: String!, $Name: String!, $Description: String, $QueryString: String!, $QueryStart: String!, $QueryEnd: String!, $Schedule: String!, $TimeZone: String!, $BackfillLimit: Int!, $Enabled: Boolean!, $ActionIdsOrNames: [String!]!, $Labels: [String!]!, $QueryOwnershipType: QueryOwnershipType) {
@@ -29154,6 +31381,40 @@ func DeleteSavedQuery(
 	return data_, err_
 }
 
+// The mutation executed by DeleteScheduledReport.
+const DeleteScheduledReport_Operation = `
+mutation DeleteScheduledReport ($SearchDomainName: String!, $ScheduledReportID: String!) {
+	deleteScheduledReport(input: {viewName:$SearchDomainName,id:$ScheduledReportID})
+}
+`
+
+func DeleteScheduledReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+	ScheduledReportID string,
+) (data_ *DeleteScheduledReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "DeleteScheduledReport",
+		Query:  DeleteScheduledReport_Operation,
+		Variables: &__DeleteScheduledReportInput{
+			SearchDomainName:  SearchDomainName,
+			ScheduledReportID: ScheduledReportID,
+		},
+	}
+
+	data_ = &DeleteScheduledReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by DeleteScheduledSearchByID.
 const DeleteScheduledSearchByID_Operation = `
 mutation DeleteScheduledSearchByID ($SearchDomainName: String!, $ScheduledSearchID: String!) {
@@ -30016,6 +32277,36 @@ func GetIPFilters(
 	return data_, err_
 }
 
+// The query executed by GetIsScheduledReportEnabled.
+const GetIsScheduledReportEnabled_Operation = `
+query GetIsScheduledReportEnabled {
+	meta {
+		isScheduledReportEnabled
+	}
+}
+`
+
+func GetIsScheduledReportEnabled(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *GetIsScheduledReportEnabledResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetIsScheduledReportEnabled",
+		Query:  GetIsScheduledReportEnabled_Operation,
+	}
+
+	data_ = &GetIsScheduledReportEnabledResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by GetLicense.
 const GetLicense_Operation = `
 query GetLicense {
@@ -30426,6 +32717,49 @@ func GetScheduledSearchByIDV2(
 	}
 
 	data_ = &GetScheduledSearchByIDV2Response{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetScheduledSearchTriggerOnEmptyResultV3.
+const GetScheduledSearchTriggerOnEmptyResultV3_Operation = `
+query GetScheduledSearchTriggerOnEmptyResultV3 ($SearchDomainName: String!, $ScheduledSearchID: String!) {
+	searchDomain(name: $SearchDomainName) {
+		__typename
+		scheduledSearch(id: $ScheduledSearchID) {
+			triggerOnEmptyResult
+		}
+	}
+}
+`
+
+// Reads triggerOnEmptyResult, which the CRD does not have, so updateScheduledSearchV3 (which requires
+// it) can send back the current value instead of resetting what was set in the LogScale UI. Kept out
+// of ScheduledSearchDetailsV2 because the field is missing in older LogScale versions that still use
+// that fragment (absent in the 1.174 schema, present in 1.204). Only used on versions with V3.
+func GetScheduledSearchTriggerOnEmptyResultV3(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+	ScheduledSearchID string,
+) (data_ *GetScheduledSearchTriggerOnEmptyResultV3Response, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetScheduledSearchTriggerOnEmptyResultV3",
+		Query:  GetScheduledSearchTriggerOnEmptyResultV3_Operation,
+		Variables: &__GetScheduledSearchTriggerOnEmptyResultV3Input{
+			SearchDomainName:  SearchDomainName,
+			ScheduledSearchID: ScheduledSearchID,
+		},
+	}
+
+	data_ = &GetScheduledSearchTriggerOnEmptyResultV3Response{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -30953,6 +33287,44 @@ func ListAllEventForwardingRules(
 	return data_, err_
 }
 
+// The query executed by ListDashboards.
+const ListDashboards_Operation = `
+query ListDashboards ($SearchDomainName: String!) {
+	searchDomain(name: $SearchDomainName) {
+		__typename
+		dashboards {
+			id
+			name
+		}
+	}
+}
+`
+
+func ListDashboards(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+) (data_ *ListDashboardsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ListDashboards",
+		Query:  ListDashboards_Operation,
+		Variables: &__ListDashboardsInput{
+			SearchDomainName: SearchDomainName,
+		},
+	}
+
+	data_ = &ListDashboardsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by ListFilterAlerts.
 const ListFilterAlerts_Operation = `
 query ListFilterAlerts ($SearchDomainName: String!) {
@@ -31259,6 +33631,81 @@ func ListSavedQueriesV2(
 	}
 
 	data_ = &ListSavedQueriesV2Response{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by ListScheduledReports.
+const ListScheduledReports_Operation = `
+query ListScheduledReports ($SearchDomainName: String!) {
+	searchDomain(name: $SearchDomainName) {
+		__typename
+		scheduledReports {
+			... ScheduledReportDetails
+		}
+	}
+}
+fragment ScheduledReportDetails on ScheduledReport {
+	id
+	name
+	description
+	enabled
+	status
+	isPasswordDefined
+	dashboardId
+	timeIntervalStart
+	labels
+	recipients
+	timeOfLastReportExecution
+	timeOfNextPlannedReportExecution
+	lastExecutionErrors
+	lastExecutionWarnings
+	schedule {
+		cronExpression
+		timeZone
+		startDate
+		endDate
+	}
+	parameters {
+		id
+		value
+	}
+	layout {
+		paperSize
+		paperOrientation
+		paperLayout
+		showDescription
+		showTitleFrontpage
+		showParameters
+		maxNumberOfRows
+		showTitleHeader
+		showExportDate
+		footerShowPageNumbers
+	}
+}
+`
+
+func ListScheduledReports(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+) (data_ *ListScheduledReportsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ListScheduledReports",
+		Query:  ListScheduledReports_Operation,
+		Variables: &__ListScheduledReportsInput{
+			SearchDomainName: SearchDomainName,
+		},
+	}
+
+	data_ = &ListScheduledReportsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -33089,6 +35536,78 @@ func UpdateSavedQueryV2(
 	return data_, err_
 }
 
+// The mutation executed by UpdateScheduledReport.
+const UpdateScheduledReport_Operation = `
+mutation UpdateScheduledReport ($Input: UpdateScheduledReportInput!) {
+	updateScheduledReport(input: $Input) {
+		... ScheduledReportDetails
+	}
+}
+fragment ScheduledReportDetails on ScheduledReport {
+	id
+	name
+	description
+	enabled
+	status
+	isPasswordDefined
+	dashboardId
+	timeIntervalStart
+	labels
+	recipients
+	timeOfLastReportExecution
+	timeOfNextPlannedReportExecution
+	lastExecutionErrors
+	lastExecutionWarnings
+	schedule {
+		cronExpression
+		timeZone
+		startDate
+		endDate
+	}
+	parameters {
+		id
+		value
+	}
+	layout {
+		paperSize
+		paperOrientation
+		paperLayout
+		showDescription
+		showTitleFrontpage
+		showParameters
+		maxNumberOfRows
+		showTitleHeader
+		showExportDate
+		footerShowPageNumbers
+	}
+}
+`
+
+func UpdateScheduledReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	Input UpdateScheduledReportInput,
+) (data_ *UpdateScheduledReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateScheduledReport",
+		Query:  UpdateScheduledReport_Operation,
+		Variables: &__UpdateScheduledReportInput{
+			Input: Input,
+		},
+	}
+
+	data_ = &UpdateScheduledReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by UpdateScheduledSearch.
 const UpdateScheduledSearch_Operation = `
 mutation UpdateScheduledSearch ($SearchDomainName: String!, $ID: String!, $Name: String!, $Description: String, $QueryString: String!, $QueryStart: String!, $QueryEnd: String!, $Schedule: String!, $TimeZone: String!, $BackfillLimit: Int!, $Enabled: Boolean!, $ActionIdsOrNames: [String!]!, $Labels: [String!]!, $QueryOwnershipType: QueryOwnershipType) {
@@ -33258,6 +35777,101 @@ func UpdateScheduledSearchV2(
 	}
 
 	data_ = &UpdateScheduledSearchV2Response{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by UpdateScheduledSearchV3.
+const UpdateScheduledSearchV3_Operation = `
+mutation UpdateScheduledSearchV3 ($SearchDomainName: String!, $ID: String!, $Name: String!, $Description: String, $QueryString: String!, $SearchIntervalSeconds: Long!, $SearchIntervalOffsetSeconds: Long, $MaxWaitTimeSeconds: Long, $QueryTimestampType: QueryTimestampType!, $Schedule: String!, $TimeZone: String!, $BackfillLimit: Int, $Enabled: Boolean!, $TriggerOnEmptyResult: Boolean!, $ActionIdsOrNames: [String!]!, $Labels: [String!]!, $QueryOwnershipType: QueryOwnershipType!) {
+	updateScheduledSearchV3(input: {viewName:$SearchDomainName,id:$ID,name:$Name,description:$Description,queryString:$QueryString,searchIntervalSeconds:$SearchIntervalSeconds,searchIntervalOffsetSeconds:$SearchIntervalOffsetSeconds,maxWaitTimeSeconds:$MaxWaitTimeSeconds,queryTimestampType:$QueryTimestampType,schedule:$Schedule,timeZone:$TimeZone,backfillLimit:$BackfillLimit,enabled:$Enabled,triggerOnEmptyResult:$TriggerOnEmptyResult,actionIdsOrNames:$ActionIdsOrNames,labels:$Labels,queryOwnershipType:$QueryOwnershipType}) {
+		... ScheduledSearchDetailsV2
+	}
+}
+fragment ScheduledSearchDetailsV2 on ScheduledSearch {
+	id
+	name
+	description
+	queryString
+	searchIntervalSeconds
+	searchIntervalOffsetSeconds
+	maxWaitTimeSeconds
+	timeZone
+	schedule
+	backfillLimitV2
+	queryTimestampType
+	enabled
+	labels
+	actionsV2 {
+		__typename
+		... ActionName
+	}
+	queryOwnership {
+		__typename
+		... QueryOwnership
+	}
+}
+fragment ActionName on Action {
+	name
+}
+fragment QueryOwnership on QueryOwnership {
+	__typename
+}
+`
+
+func UpdateScheduledSearchV3(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	SearchDomainName string,
+	ID string,
+	Name string,
+	Description *string,
+	QueryString string,
+	SearchIntervalSeconds int64,
+	SearchIntervalOffsetSeconds *int64,
+	MaxWaitTimeSeconds *int64,
+	QueryTimestampType QueryTimestampType,
+	Schedule string,
+	TimeZone string,
+	BackfillLimit *int,
+	Enabled bool,
+	TriggerOnEmptyResult bool,
+	ActionIdsOrNames []string,
+	Labels []string,
+	QueryOwnershipType QueryOwnershipType,
+) (data_ *UpdateScheduledSearchV3Response, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateScheduledSearchV3",
+		Query:  UpdateScheduledSearchV3_Operation,
+		Variables: &__UpdateScheduledSearchV3Input{
+			SearchDomainName:            SearchDomainName,
+			ID:                          ID,
+			Name:                        Name,
+			Description:                 Description,
+			QueryString:                 QueryString,
+			SearchIntervalSeconds:       SearchIntervalSeconds,
+			SearchIntervalOffsetSeconds: SearchIntervalOffsetSeconds,
+			MaxWaitTimeSeconds:          MaxWaitTimeSeconds,
+			QueryTimestampType:          QueryTimestampType,
+			Schedule:                    Schedule,
+			TimeZone:                    TimeZone,
+			BackfillLimit:               BackfillLimit,
+			Enabled:                     Enabled,
+			TriggerOnEmptyResult:        TriggerOnEmptyResult,
+			ActionIdsOrNames:            ActionIdsOrNames,
+			Labels:                      Labels,
+			QueryOwnershipType:          QueryOwnershipType,
+		},
+	}
+
+	data_ = &UpdateScheduledSearchV3Response{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

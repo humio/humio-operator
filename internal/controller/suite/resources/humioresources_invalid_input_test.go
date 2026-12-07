@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
 	humiov1beta1 "github.com/humio/humio-operator/api/v1beta1"
@@ -2286,3 +2287,85 @@ var _ = Describe("HumioPackage", Label("envtest", "dummy", "real"), func() {
 		}),
 	)
 })
+
+var _ = Describe("HumioScheduledReportCRD", Label("envtest", "dummy", "real"), func() {
+	DescribeTable("invalid inputs should be rejected by the constraints in the CRD/API",
+		func(expectedOutput string, invalidInput humiov1alpha1.HumioScheduledReport) {
+			err := k8sClient.Create(context.TODO(), &invalidInput)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(expectedOutput))
+		},
+		Entry("no cluster name", "Must specify exactly one of managedClusterName or externalClusterName", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.ManagedClusterName = ""
+		})),
+		Entry("both cluster names", "Must specify exactly one of managedClusterName or externalClusterName", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.ExternalClusterName = "test-external-cluster"
+		})),
+		Entry("no dashboard", "Must specify exactly one of dashboardName or dashboardId", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.DashboardName = ""
+		})),
+		Entry("both dashboard name and id", "Must specify exactly one of dashboardName or dashboardId", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.DashboardId = "dashboard-id"
+		})),
+		Entry("name not specified", "spec.name: Invalid value: \"\": spec.name in body should be at least 1 chars long", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Name = ""
+		})),
+		Entry("name too long", "spec.name: Too long:", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Name = strings.Repeat("A", 254)
+		})),
+		Entry("viewName not specified", "spec.viewName: Invalid value: \"\": spec.viewName in body should be at least 1 chars long", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.ViewName = ""
+		})),
+		Entry("cronExpression not specified", "spec.schedule.cronExpression: Invalid value: \"\": spec.schedule.cronExpression in body should be at least 1 chars long", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Schedule.CronExpression = ""
+		})),
+		Entry("endDate before startDate", "endDate must be after startDate", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Schedule.StartDate = &metav1.Time{Time: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)}
+			s.Schedule.EndDate = &metav1.Time{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+		})),
+		Entry("recipients empty", "spec.recipients: Invalid value: 0: spec.recipients in body should have at least 1 items", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Recipients = []string{}
+		})),
+		Entry("recipient not an email address", "spec.recipients[1] in body should match", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Recipients = []string{"reports@example.com", "not-an-email"}
+		})),
+		Entry("too many recipients", "spec.recipients: Too many: 101: must have at most 100 items", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Recipients = make([]string, 101)
+			for i := range s.Recipients {
+				s.Recipients[i] = fmt.Sprintf("user%d@example.com", i)
+			}
+		})),
+		Entry("duplicate parameter ids", "spec.parameters[1]: Duplicate value", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Parameters = []humiov1alpha1.HumioScheduledReportParameter{{ID: "host", Value: "a"}, {ID: "host", Value: "b"}}
+		})),
+		Entry("invalid paperSize", "spec.layout.paperSize: Unsupported value: \"A3\"", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Layout.PaperSize = "A3"
+		})),
+		Entry("invalid paperOrientation", "spec.layout.paperOrientation: Unsupported value: \"Sideways\"", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Layout.PaperOrientation = "Sideways"
+		})),
+		Entry("invalid paperLayout", "spec.layout.paperLayout: Unsupported value: \"Stack\"", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Layout.PaperLayout = "Stack"
+		})),
+		Entry("maxNumberOfRows negative", "spec.layout.maxNumberOfRows: Invalid value: -1: spec.layout.maxNumberOfRows in body should be greater than or equal to 1", invalidScheduledReport(func(s *humiov1alpha1.HumioScheduledReportSpec) {
+			s.Layout.MaxNumberOfRows = -1
+		})),
+	)
+})
+
+// invalidScheduledReport returns an otherwise valid HumioScheduledReport with mutate applied to its spec
+func invalidScheduledReport(mutate func(*humiov1alpha1.HumioScheduledReportSpec)) humiov1alpha1.HumioScheduledReport {
+	hsr := humiov1alpha1.HumioScheduledReport{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-scheduled-report", Namespace: defaultNamespace},
+		Spec: humiov1alpha1.HumioScheduledReportSpec{
+			ManagedClusterName: "test-cluster",
+			Name:               "test-scheduled-report",
+			ViewName:           "test-view",
+			DashboardName:      "test-dashboard",
+			Schedule:           humiov1alpha1.HumioScheduledReportSchedule{CronExpression: "0 8 * * 1"},
+			Recipients:         []string{"reports@example.com"},
+		},
+	}
+	mutate(&hsr.Spec)
+	return hsr
+}

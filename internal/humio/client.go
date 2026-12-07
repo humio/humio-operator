@@ -73,6 +73,7 @@ type Client interface {
 	ScheduledSearchClient
 	ScheduledSearchClientV2
 	SavedQueriesClient
+	ScheduledReportsClient
 	UsersClient
 	OrganizationPermissionRolesClient
 	SystemPermissionRolesClient
@@ -194,7 +195,9 @@ type ScheduledSearchClient interface {
 type ScheduledSearchClientV2 interface {
 	AddScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 	GetScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) (*humiographql.ScheduledSearchDetailsV2, error)
-	UpdateScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
+	// UpdateScheduledSearchV2 updates via updateScheduledSearchV3 when useV3 is set (LogScale removed
+	// updateScheduledSearchV2 between 1.246 and 1.252), and via updateScheduledSearchV2 otherwise.
+	UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, useV3 bool) error
 	DeleteScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 	ValidateActionsForScheduledSearchV2(context.Context, *humioapi.Client, *humiov1beta1.HumioScheduledSearch) error
 }
@@ -207,6 +210,20 @@ type SavedQueriesClient interface {
 	UpdateSavedQuery(context.Context, *humioapi.Client, *humiov1alpha1.HumioSavedQuery, bool) error
 	UpdateSavedQueryV2(context.Context, *humioapi.Client, *humiov1alpha1.HumioSavedQuery) error
 	DeleteSavedQuery(context.Context, *humioapi.Client, *humiov1alpha1.HumioSavedQuery) error
+}
+
+type ScheduledReportsClient interface {
+	// AddScheduledReport creates the scheduled report using the given dashboard ID. A nil password creates it without a password.
+	AddScheduledReport(context.Context, *humioapi.Client, *humiov1alpha1.HumioScheduledReport, string, *string) (*humiographql.ScheduledReportDetails, error)
+	// GetScheduledReport finds the scheduled report by status.id, falling back to spec.name.
+	GetScheduledReport(context.Context, *humioapi.Client, *humiov1alpha1.HumioScheduledReport) (*humiographql.ScheduledReportDetails, error)
+	// UpdateScheduledReport makes the current scheduled report match the spec using the given dashboard ID.
+	// A nil password leaves the password unchanged, and an empty password removes it.
+	UpdateScheduledReport(context.Context, *humioapi.Client, *humiov1alpha1.HumioScheduledReport, *humiographql.ScheduledReportDetails, string, *string) (*humiographql.ScheduledReportDetails, error)
+	DeleteScheduledReport(context.Context, *humioapi.Client, *humiov1alpha1.HumioScheduledReport) error
+	// GetDashboardID resolves spec.dashboardName, or verifies spec.dashboardId, against the dashboards in spec.viewName.
+	GetDashboardID(context.Context, *humioapi.Client, *humiov1alpha1.HumioScheduledReport) (string, error)
+	IsScheduledReportEnabled(context.Context, *humioapi.Client) (bool, error)
 }
 
 type LicenseClient interface {
@@ -2450,7 +2467,9 @@ func (h *ClientConfig) GetFeatureFlags(ctx context.Context, client *humioapi.Cli
 	if err != nil {
 		return nil, err
 	}
-	featureFlagNames := make([]string, len(resp.GetFeatureFlags()))
+	// Preallocate capacity, not length: make with a length and then append left that many empty
+	// names at the front of the list (they showed up as ", , , ..." in the "not supported" error).
+	featureFlagNames := make([]string, 0, len(resp.GetFeatureFlags()))
 	for _, featureFlag := range resp.GetFeatureFlags() {
 		featureFlagNames = append(featureFlagNames, string(featureFlag.GetFlag()))
 	}
@@ -2668,7 +2687,7 @@ func (h *ClientConfig) UpdateScheduledSearch(ctx context.Context, client *humioa
 	return err
 }
 
-func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch) error {
+func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, useV3 bool) error {
 	err := validateSearchDomain(ctx, client, hss.Spec.ViewName)
 	if err != nil {
 		return fmt.Errorf("problem getting view for scheduled search: %w", err)
@@ -2686,6 +2705,38 @@ func (h *ClientConfig) UpdateScheduledSearchV2(ctx context.Context, client *humi
 		maxWaitTimeSeconds = &hss.Spec.MaxWaitTimeSeconds
 	}
 	queryOwnershipType := humiographql.QueryOwnershipTypeOrganization
+	if useV3 {
+		// Not in the CRD, but updateScheduledSearchV3 requires it: send back what LogScale has (e.g. set
+		// in the UI) instead of resetting it.
+		current, err := humiographql.GetScheduledSearchTriggerOnEmptyResultV3(ctx, client, hss.Spec.ViewName, currentScheduledSearch.GetId())
+		if err != nil {
+			return fmt.Errorf("could not get triggerOnEmptyResult for scheduled search %q: %w", hss.Spec.Name, err)
+		}
+		currentTrigger := current.GetSearchDomain().GetScheduledSearch()
+		triggerOnEmptyResult := currentTrigger.GetTriggerOnEmptyResult()
+		_, err = humiographql.UpdateScheduledSearchV3(
+			ctx,
+			client,
+			hss.Spec.ViewName,
+			currentScheduledSearch.GetId(),
+			hss.Spec.Name,
+			&hss.Spec.Description,
+			hss.Spec.QueryString,
+			hss.Spec.SearchIntervalSeconds,
+			hss.Spec.SearchIntervalOffsetSeconds,
+			maxWaitTimeSeconds,
+			hss.Spec.QueryTimestampType,
+			hss.Spec.Schedule,
+			hss.Spec.TimeZone,
+			hss.Spec.BackfillLimit,
+			hss.Spec.Enabled,
+			triggerOnEmptyResult,
+			hss.Spec.Actions,
+			helpers.EmptySliceIfNil(hss.Spec.Labels),
+			queryOwnershipType,
+		)
+		return err
+	}
 	_, err = humiographql.UpdateScheduledSearchV2(
 		ctx,
 		client,
@@ -3064,6 +3115,109 @@ func (h *ClientConfig) ValidateActionsForAggregateAlert(ctx context.Context, cli
 		}
 	}
 	return nil
+}
+
+func (h *ClientConfig) AddScheduledReport(ctx context.Context, client *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport, dashboardID string, password *string) (*humiographql.ScheduledReportDetails, error) {
+	err := validateSearchDomain(ctx, client, hsr.Spec.ViewName)
+	if err != nil {
+		return nil, fmt.Errorf("problem getting view for scheduled report %s: %w", hsr.Spec.Name, err)
+	}
+
+	desired := ScheduledReportDetailsFromSpec(hsr, dashboardID)
+	resp, err := humiographql.CreateScheduledReport(
+		ctx,
+		client,
+		ScheduledReportCreateInput(hsr.Spec.ViewName, desired, password),
+	)
+	if err != nil {
+		return nil, err
+	}
+	created := resp.GetCreateScheduledReport()
+	return &created.ScheduledReportDetails, nil
+}
+
+func (h *ClientConfig) GetScheduledReport(ctx context.Context, client *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) (*humiographql.ScheduledReportDetails, error) {
+	err := validateSearchDomain(ctx, client, hsr.Spec.ViewName)
+	if err != nil {
+		return nil, fmt.Errorf("problem getting view for scheduled report %s: %w", hsr.Spec.Name, err)
+	}
+
+	resp, err := humiographql.ListScheduledReports(
+		ctx,
+		client,
+		hsr.Spec.ViewName,
+	)
+	if err != nil {
+		return nil, err
+	}
+	respSearchDomain := resp.GetSearchDomain()
+	reports := respSearchDomain.GetScheduledReports()
+	reportDetails := make([]humiographql.ScheduledReportDetails, 0, len(reports))
+	for _, report := range reports {
+		reportDetails = append(reportDetails, report.ScheduledReportDetails)
+	}
+	if report := FindScheduledReport(reportDetails, hsr.Status.ID, hsr.Spec.Name); report != nil {
+		return report, nil
+	}
+	return nil, humioapi.ScheduledReportNotFound(hsr.Spec.Name)
+}
+
+func (h *ClientConfig) UpdateScheduledReport(ctx context.Context, client *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport, current *humiographql.ScheduledReportDetails, dashboardID string, password *string) (*humiographql.ScheduledReportDetails, error) {
+	desired := ScheduledReportDetailsFromSpec(hsr, dashboardID)
+	resp, err := humiographql.UpdateScheduledReport(
+		ctx,
+		client,
+		ScheduledReportUpdateInput(hsr.Spec.ViewName, current.GetId(), desired, current, password),
+	)
+	if err != nil {
+		return nil, err
+	}
+	updated := resp.GetUpdateScheduledReport()
+	return &updated.ScheduledReportDetails, nil
+}
+
+func (h *ClientConfig) DeleteScheduledReport(ctx context.Context, client *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) error {
+	currentScheduledReport, err := h.GetScheduledReport(ctx, client, hsr)
+	if err != nil {
+		if errors.As(err, &humioapi.EntityNotFound{}) {
+			return nil
+		}
+		return err
+	}
+
+	_, err = humiographql.DeleteScheduledReport(
+		ctx,
+		client,
+		hsr.Spec.ViewName,
+		currentScheduledReport.GetId(),
+	)
+	return err
+}
+
+func (h *ClientConfig) GetDashboardID(ctx context.Context, client *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) (string, error) {
+	resp, err := humiographql.ListDashboards(
+		ctx,
+		client,
+		hsr.Spec.ViewName,
+	)
+	if err != nil {
+		return "", err
+	}
+	respSearchDomain := resp.GetSearchDomain()
+	dashboards := map[string]string{}
+	for _, dashboard := range respSearchDomain.GetDashboards() {
+		dashboards[dashboard.GetId()] = dashboard.GetName()
+	}
+	return ResolveDashboardID(dashboards, hsr.Spec.DashboardName, hsr.Spec.DashboardId)
+}
+
+func (h *ClientConfig) IsScheduledReportEnabled(ctx context.Context, client *humioapi.Client) (bool, error) {
+	resp, err := humiographql.GetIsScheduledReportEnabled(ctx, client)
+	if err != nil {
+		return false, err
+	}
+	meta := resp.GetMeta()
+	return meta.GetIsScheduledReportEnabled(), nil
 }
 
 func (h *ClientConfig) GetUserIDForUsername(ctx context.Context, client *humioapi.Client, _ reconcile.Request, username string) (string, error) {

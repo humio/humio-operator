@@ -59,6 +59,8 @@ Resource Types:
 
 - [HumioSavedQuery](#humiosavedquery)
 
+- [HumioScheduledReport](#humioscheduledreport)
+
 - [HumioScheduledSearch](#humioscheduledsearch)
 
 - [HumioSystemPermissionRole](#humiosystempermissionrole)
@@ -85123,6 +85125,623 @@ When false, the finalizer will not delete the query from LogScale.<br/>
 
 ### HumioSavedQuery.status.conditions[index]
 <sup><sup>[↩ Parent](#humiosavedquerystatus)</sup></sup>
+
+
+
+Condition contains details for one aspect of the current state of this API Resource.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>lastTransitionTime</b></td>
+        <td>string</td>
+        <td>
+          lastTransitionTime is the last time the condition transitioned from one status to another.
+This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          message is a human readable message indicating details about the transition.
+This may be an empty string.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>reason</b></td>
+        <td>string</td>
+        <td>
+          reason contains a programmatic identifier indicating the reason for the condition's last transition.
+Producers of specific condition types may define expected values and meanings for this field,
+and whether the values are considered a guaranteed API.
+The value should be a CamelCase string.
+This field may not be empty.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>status</b></td>
+        <td>enum</td>
+        <td>
+          status of the condition, one of True, False, Unknown.<br/>
+          <br/>
+            <i>Enum</i>: True, False, Unknown<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>string</td>
+        <td>
+          type of condition in CamelCase or in foo.example.com/CamelCase.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          observedGeneration represents the .metadata.generation that the condition was set based upon.
+For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+with respect to the current state of the instance.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+            <i>Minimum</i>: 0<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+## HumioScheduledReport
+<sup><sup>[↩ Parent](#corehumiocomv1alpha1 )</sup></sup>
+
+
+
+
+
+
+HumioScheduledReport is the Schema for the humioscheduledreports API.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+      <td><b>apiVersion</b></td>
+      <td>string</td>
+      <td>core.humio.com/v1alpha1</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b>kind</b></td>
+      <td>string</td>
+      <td>HumioScheduledReport</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#objectmeta-v1-meta">metadata</a></b></td>
+      <td>object</td>
+      <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
+      <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportspec">spec</a></b></td>
+        <td>object</td>
+        <td>
+          HumioScheduledReportSpec defines the desired state of HumioScheduledReport.<br/>
+          <br/>
+            <i>Validations</i>:<li>(has(self.managedClusterName) && self.managedClusterName != "") != (has(self.externalClusterName) && self.externalClusterName != ""): Must specify exactly one of managedClusterName or externalClusterName</li><li>(has(self.dashboardName) && self.dashboardName != "") != (has(self.dashboardId) && self.dashboardId != ""): Must specify exactly one of dashboardName or dashboardId</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportstatus">status</a></b></td>
+        <td>object</td>
+        <td>
+          HumioScheduledReportStatus defines the observed state of HumioScheduledReport.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.spec
+<sup><sup>[↩ Parent](#humioscheduledreport)</sup></sup>
+
+
+
+HumioScheduledReportSpec defines the desired state of HumioScheduledReport.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name is the name of the scheduled report inside LogScale<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>recipients</b></td>
+        <td>[]string</td>
+        <td>
+          Recipients is the list of email addresses that receive the generated report<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportspecschedule">schedule</a></b></td>
+        <td>object</td>
+        <td>
+          Schedule defines when the report is generated<br/>
+          <br/>
+            <i>Validations</i>:<li>!has(self.endDate) || !has(self.startDate) || self.endDate > self.startDate: endDate must be after startDate</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>viewName</b></td>
+        <td>string</td>
+        <td>
+          ViewName is the name of the LogScale view or repository the scheduled report belongs to.
+The dashboard used by the report must exist in this view.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>allowDataDeletion</b></td>
+        <td>boolean</td>
+        <td>
+          AllowDataDeletion enables deletion of the LogScale resource when this CR is deleted.
+If false or unset, the operator will not delete the LogScale resource on CR deletion.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>dashboardId</b></td>
+        <td>string</td>
+        <td>
+          DashboardId is the LogScale ID of the dashboard that the report is generated from.
+This conflicts with DashboardName.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>dashboardName</b></td>
+        <td>string</td>
+        <td>
+          DashboardName is the name of the dashboard in the view that the report is generated from.
+This conflicts with DashboardId.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>description</b></td>
+        <td>string</td>
+        <td>
+          Description is the description of the scheduled report<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Enabled will set the scheduled report to enabled when set to true<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>externalClusterName</b></td>
+        <td>string</td>
+        <td>
+          ExternalClusterName refers to an object of type HumioExternalCluster where the Humio resources should be created.
+This conflicts with ManagedClusterName.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>labels</b></td>
+        <td>[]string</td>
+        <td>
+          Labels are a set of labels on the scheduled report<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportspeclayout">layout</a></b></td>
+        <td>object</td>
+        <td>
+          Layout defines how the generated report looks<br/>
+          <br/>
+            <i>Default</i>: map[]<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>managedClusterName</b></td>
+        <td>string</td>
+        <td>
+          ManagedClusterName refers to an object of type HumioCluster that is managed by the operator where the Humio
+resources should be created.
+This conflicts with ExternalClusterName.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportspecparametersindex">parameters</a></b></td>
+        <td>[]object</td>
+        <td>
+          Parameters overrides the values of dashboard parameters<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humioscheduledreportspecpasswordsecretref">passwordSecretRef</a></b></td>
+        <td>object</td>
+        <td>
+          PasswordSecretRef optionally refers to a key in a secret holding the password used to protect the generated report<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>timeIntervalFrom</b></td>
+        <td>string</td>
+        <td>
+          TimeIntervalFrom is the start of the relative time interval used for the dashboard, e.g. "24h" or "7d".
+If unset, the time interval of the dashboard is used.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.spec.schedule
+<sup><sup>[↩ Parent](#humioscheduledreportspec)</sup></sup>
+
+
+
+Schedule defines when the report is generated
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>cronExpression</b></td>
+        <td>string</td>
+        <td>
+          CronExpression is the cron expression the report is generated by<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>endDate</b></td>
+        <td>string</td>
+        <td>
+          EndDate is when the schedule stops being active. If unset, the schedule has no end.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>startDate</b></td>
+        <td>string</td>
+        <td>
+          StartDate is when the schedule becomes active. Defaults to the creation time of this resource.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>timeZone</b></td>
+        <td>string</td>
+        <td>
+          TimeZone is the time zone the cron expression is evaluated in, e.g. "UTC" or "Europe/Copenhagen"<br/>
+          <br/>
+            <i>Default</i>: UTC<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.spec.layout
+<sup><sup>[↩ Parent](#humioscheduledreportspec)</sup></sup>
+
+
+
+Layout defines how the generated report looks
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>footerShowPageNumbers</b></td>
+        <td>boolean</td>
+        <td>
+          FooterShowPageNumbers shows page numbers in the page footer<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>maxNumberOfRows</b></td>
+        <td>integer</td>
+        <td>
+          MaxNumberOfRows is the maximum number of rows displayed in tables<br/>
+          <br/>
+            <i>Default</i>: 50<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>paperLayout</b></td>
+        <td>enum</td>
+        <td>
+          PaperLayout is how widgets are laid out in the generated report<br/>
+          <br/>
+            <i>Enum</i>: List, Grid<br/>
+            <i>Default</i>: Grid<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>paperOrientation</b></td>
+        <td>enum</td>
+        <td>
+          PaperOrientation is the paper orientation of the generated report<br/>
+          <br/>
+            <i>Enum</i>: Landscape, Portrait<br/>
+            <i>Default</i>: Landscape<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>paperSize</b></td>
+        <td>enum</td>
+        <td>
+          PaperSize is the paper size of the generated report<br/>
+          <br/>
+            <i>Enum</i>: A4, Letter<br/>
+            <i>Default</i>: A4<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>showDescription</b></td>
+        <td>boolean</td>
+        <td>
+          ShowDescription shows the dashboard description<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>showExportDate</b></td>
+        <td>boolean</td>
+        <td>
+          ShowExportDate shows the date the report was generated<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>showParameters</b></td>
+        <td>boolean</td>
+        <td>
+          ShowParameters shows the dashboard parameters<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>showTitleFrontpage</b></td>
+        <td>boolean</td>
+        <td>
+          ShowTitleFrontpage shows the title on the front page<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>showTitleHeader</b></td>
+        <td>boolean</td>
+        <td>
+          ShowTitleHeader shows the title in the page header<br/>
+          <br/>
+            <i>Default</i>: true<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.spec.parameters[index]
+<sup><sup>[↩ Parent](#humioscheduledreportspec)</sup></sup>
+
+
+
+HumioScheduledReportParameter sets the value of a dashboard parameter.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>id</b></td>
+        <td>string</td>
+        <td>
+          ID is the ID of the dashboard parameter<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>value</b></td>
+        <td>string</td>
+        <td>
+          Value is the value of the dashboard parameter<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.spec.passwordSecretRef
+<sup><sup>[↩ Parent](#humioscheduledreportspec)</sup></sup>
+
+
+
+PasswordSecretRef optionally refers to a key in a secret holding the password used to protect the generated report
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.  Must be a valid secret key.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>optional</b></td>
+        <td>boolean</td>
+        <td>
+          Specify whether the Secret or its key must be defined<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.status
+<sup><sup>[↩ Parent](#humioscheduledreport)</sup></sup>
+
+
+
+HumioScheduledReportStatus defines the observed state of HumioScheduledReport.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#humioscheduledreportstatusconditionsindex">conditions</a></b></td>
+        <td>[]object</td>
+        <td>
+          Conditions represent the latest available observations of the scheduled report's state<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>id</b></td>
+        <td>string</td>
+        <td>
+          ID is the ID of the scheduled report in LogScale. It is used to find the report when spec.name changes,
+so that renames are applied in place.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutionErrors</b></td>
+        <td>[]string</td>
+        <td>
+          LastExecutionErrors are the errors encountered during the latest report execution<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutionStatus</b></td>
+        <td>string</td>
+        <td>
+          LastExecutionStatus is the status of the latest report execution, as reported by LogScale<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutionTime</b></td>
+        <td>string</td>
+        <td>
+          LastExecutionTime is the time of the latest report execution attempt<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutionWarnings</b></td>
+        <td>[]string</td>
+        <td>
+          LastExecutionWarnings are the warnings encountered during the latest report execution<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastSyncedViewName</b></td>
+        <td>string</td>
+        <td>
+          LastSyncedViewName tracks the view name where the scheduled report was last successfully synced.
+When spec.viewName differs from this value, the report is deleted from the old view and created in the new one.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>nextExecutionTime</b></td>
+        <td>string</td>
+        <td>
+          NextExecutionTime is the time of the next planned report execution<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>observedPasswordSecretVersion</b></td>
+        <td>string</td>
+        <td>
+          ObservedPasswordSecretVersion identifies the version of the password secret last sent to LogScale.
+LogScale does not return the password, so this is used to detect password changes.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioScheduledReport.status.conditions[index]
+<sup><sup>[↩ Parent](#humioscheduledreportstatus)</sup></sup>
 
 
 

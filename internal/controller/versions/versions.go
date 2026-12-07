@@ -7,25 +7,25 @@ import (
 )
 
 const (
-	defaultHelperImageVersion  = "humio/humio-operator-helper:18b8d8df927ae03ead82162ba8f1171960c1b275"
-	defaultHumioImageVersion   = "humio/humio-core:1.159.1"
-	oldSupportedHumioVersion   = "humio/humio-core:1.130.0"
-	upgradeJumpHumioVersion    = "humio/humio-core:1.142.3"
-	oldUnsupportedHumioVersion = "humio/humio-core:1.18.4"
+	defaultHelperImageVersion  = "humio/humio-operator-helper:0.37.0"
+	defaultHumioImageVersion   = "humio/humio-core:1.258.4"
+	oldSupportedHumioVersion   = "humio/humio-core:1.246.5"
+	upgradeJumpHumioVersion    = "humio/humio-core:1.252.3"
+	oldUnsupportedHumioVersion = "humio/humio-core:1.5.22"
 
 	upgradeHelperImageVersion = "humio/humio-operator-helper:master"
 
-	upgradePatchBestEffortOldVersion = "humio/humio-core:1.136.1"
-	upgradePatchBestEffortNewVersion = "humio/humio-core:1.136.2"
+	upgradePatchBestEffortOldVersion = "humio/humio-core:1.252.2"
+	upgradePatchBestEffortNewVersion = "humio/humio-core:1.252.3"
 
-	upgradeRollingBestEffortVersionJumpOldVersion = "humio/humio-core:1.136.1"
-	upgradeRollingBestEffortVersionJumpNewVersion = "humio/humio-core:1.142.3"
+	upgradeRollingBestEffortVersionJumpOldVersion = "humio/humio-core:1.246.5"
+	upgradeRollingBestEffortVersionJumpNewVersion = "humio/humio-core:1.258.4"
 
-	sidecarWaitForGlobalImageVersion = "alpine:20240329"
+	sidecarWaitForGlobalImageVersion = "alpine:20260805"
 
 	mockHTTPServerImageVersion = "hashicorp/http-echo:0.2.3"
 
-	defaultPDFRenderServiceImage = "humio/pdf-render-service:0.1.2--build-104--sha-9a7598de95bb9775b6f59d874c37a206713bae01"
+	defaultPDFRenderServiceImage = "humio/pdf-render-service:0.1.30--build-184--sha-6048f06f305e6477f057a5909196cc667e5a1c4e"
 
 	dummyImageSuffix = "-dummy"
 )

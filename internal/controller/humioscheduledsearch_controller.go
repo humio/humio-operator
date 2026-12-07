@@ -366,9 +366,30 @@ func (r *HumioScheduledSearchReconciler) updateScheduledSearchVersionAware(ctx c
 
 	if useV1 {
 		return r.HumioClient.UpdateScheduledSearch(ctx, client, hssV1)
-	} else {
-		return r.HumioClient.UpdateScheduledSearchV2(ctx, client, hss)
 	}
+	useV3, err := r.clusterVersionAtLeast(ctx, hss, scheduledSearchUpdateV3MinVersion)
+	if err != nil {
+		return err
+	}
+	return r.HumioClient.UpdateScheduledSearchV2(ctx, client, hss, useV3)
+}
+
+// scheduledSearchUpdateV3MinVersion is the oldest LogScale version where updateScheduledSearchV3 is
+// confirmed to exist (the repo's GraphQL schema, fetched from 1.204). LogScale removed
+// updateScheduledSearchV2 between 1.246 and 1.252, so newer clusters must use V3.
+const scheduledSearchUpdateV3MinVersion = "1.204.0"
+
+// clusterVersionAtLeast reports whether the scheduled search's cluster runs minVersion or newer.
+func (r *HumioScheduledSearchReconciler) clusterVersionAtLeast(ctx context.Context, hss *humiov1beta1.HumioScheduledSearch, minVersion string) (bool, error) {
+	clusterVersion, err := helpers.GetClusterImageVersion(ctx, r.Client, hss.Namespace, hss.Spec.ManagedClusterName, hss.Spec.ExternalClusterName)
+	if err != nil {
+		return false, fmt.Errorf("failed to get cluster version: %w", err)
+	}
+	atLeast, err := helpers.FeatureExists(clusterVersion, minVersion)
+	if err != nil {
+		return false, fmt.Errorf("failed to compare versions: %w", err)
+	}
+	return atLeast, nil
 }
 
 // validateActionsForScheduledSearchVersionAware wraps the HumioClient.ValidateActionsForScheduledSearch call with version detection

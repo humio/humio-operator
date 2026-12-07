@@ -1,0 +1,95 @@
+fragment ScheduledReportDetails on ScheduledReport {
+    id
+    name
+    description
+    enabled
+    status
+    isPasswordDefined
+    dashboardId
+    timeIntervalStart
+    labels
+    recipients
+    timeOfLastReportExecution
+    timeOfNextPlannedReportExecution
+    lastExecutionErrors
+    lastExecutionWarnings
+    schedule {
+        cronExpression
+        timeZone
+        startDate
+        endDate
+    }
+    parameters {
+        id
+        value
+    }
+    layout {
+        paperSize
+        paperOrientation
+        paperLayout
+        showDescription
+        showTitleFrontpage
+        showParameters
+        maxNumberOfRows
+        showTitleHeader
+        showExportDate
+        footerShowPageNumbers
+    }
+}
+
+query ListScheduledReports(
+    $SearchDomainName: String!
+) {
+    searchDomain(
+        name: $SearchDomainName
+    ) {
+        scheduledReports {
+            ...ScheduledReportDetails
+        }
+    }
+}
+
+mutation CreateScheduledReport(
+    $Input: CreateScheduledReportInput!
+) {
+    createScheduledReport(input: $Input) {
+        ...ScheduledReportDetails
+    }
+}
+
+mutation UpdateScheduledReport(
+    $Input: UpdateScheduledReportInput!
+) {
+    updateScheduledReport(input: $Input) {
+        ...ScheduledReportDetails
+    }
+}
+
+mutation DeleteScheduledReport(
+    $SearchDomainName: String!
+    $ScheduledReportID: String!
+) {
+    deleteScheduledReport(input: {
+        viewName: $SearchDomainName
+        id: $ScheduledReportID
+    })
+}
+
+query ListDashboards(
+    $SearchDomainName: String!
+) {
+    searchDomain(
+        name: $SearchDomainName
+    ) {
+        dashboards {
+            id
+            name
+        }
+    }
+}
+
+query GetIsScheduledReportEnabled {
+    meta {
+        isScheduledReportEnabled
+    }
+}

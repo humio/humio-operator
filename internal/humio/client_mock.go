@@ -83,6 +83,9 @@ type ClientMock struct {
 	Package                map[resourceKey]humiographql.PackageDetails
 	EventForwardingRule    map[resourceKey]humiographql.EventForwardingRuleDetails
 	EventForwarder         map[resourceKey]humiographql.KafkaEventForwarderDetails
+	ScheduledReport        map[resourceKey]humiographql.ScheduledReportDetails
+	// Dashboard maps a dashboard ID (resourceName) to its name. Dashboards are not managed by the operator, so tests seed them with AddDashboard.
+	Dashboard map[resourceKey]string
 }
 
 // EvictionCall records one SetIsBeingEvicted call.
@@ -164,6 +167,8 @@ func NewMockClient() *MockClientConfig {
 			Package:                make(map[resourceKey]humiographql.PackageDetails),
 			EventForwardingRule:    make(map[resourceKey]humiographql.EventForwardingRuleDetails),
 			EventForwarder:         make(map[resourceKey]humiographql.KafkaEventForwarderDetails),
+			ScheduledReport:        make(map[resourceKey]humiographql.ScheduledReportDetails),
+			Dashboard:              make(map[resourceKey]string),
 		},
 	}
 
@@ -199,6 +204,8 @@ func (h *MockClientConfig) ClearHumioClientConnections(repoNameToKeep string) {
 	h.apiClient.SystemToken = make(map[resourceKey]humiographql.SystemTokenDetailsSystemPermissionsToken)
 	h.apiClient.Package = make(map[resourceKey]humiographql.PackageDetails)
 	h.apiClient.EventForwardingRule = make(map[resourceKey]humiographql.EventForwardingRuleDetails)
+	h.apiClient.ScheduledReport = make(map[resourceKey]humiographql.ScheduledReportDetails)
+	h.apiClient.Dashboard = make(map[resourceKey]string)
 }
 
 func (h *MockClientConfig) Status(_ context.Context, _ *humioapi.Client) (*humioapi.StatusResponse, error) {
@@ -1573,7 +1580,7 @@ func (h *MockClientConfig) IsFeatureFlagEnabled(_ context.Context, _ *humioapi.C
 	defer humioClientMu.Unlock()
 	supportedFlag := resourceKey{
 		clusterName:  fmt.Sprintf("%s%s", featureFlag.Spec.ManagedClusterName, featureFlag.Spec.ExternalClusterName),
-		resourceName: "ArrayFunctions",
+		resourceName: "FleetCollectorMetrics",
 	}
 	if _, found := h.apiClient.FeatureFlag[supportedFlag]; !found {
 		h.apiClient.FeatureFlag[supportedFlag] = false
@@ -1878,7 +1885,7 @@ func (h *MockClientConfig) UpdateScheduledSearch(_ context.Context, _ *humioapi.
 	return nil
 }
 
-func (h *MockClientConfig) UpdateScheduledSearchV2(_ context.Context, _ *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch) error {
+func (h *MockClientConfig) UpdateScheduledSearchV2(_ context.Context, _ *humioapi.Client, hss *humiov1beta1.HumioScheduledSearch, _ bool) error {
 	humioClientMu.Lock()
 	defer humioClientMu.Unlock()
 
@@ -2059,6 +2066,129 @@ func (h *MockClientConfig) DeleteSavedQuery(_ context.Context, _ *humioapi.Clien
 
 	delete(h.apiClient.SavedQuery, key)
 	return nil
+}
+
+// AddDashboard seeds a dashboard that scheduled reports can reference.
+func (h *MockClientConfig) AddDashboard(clusterName, viewName, id, name string) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	h.apiClient.Dashboard[resourceKey{
+		clusterName:      clusterName,
+		searchDomainName: viewName,
+		resourceName:     id,
+	}] = name
+}
+
+func (h *MockClientConfig) AddScheduledReport(_ context.Context, _ *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport, dashboardID string, password *string) (*humiographql.ScheduledReportDetails, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	clusterName := fmt.Sprintf("%s%s", hsr.Spec.ManagedClusterName, hsr.Spec.ExternalClusterName)
+	if !h.searchDomainNameExists(clusterName, hsr.Spec.ViewName) {
+		return nil, fmt.Errorf("search domain name does not exist")
+	}
+
+	report := ScheduledReportDetailsFromSpec(hsr, dashboardID)
+	report.Id = kubernetes.RandomString()
+	report.Status = "Ok"
+	report.IsPasswordDefined = password != nil && *password != ""
+
+	key := resourceKey{
+		clusterName:      clusterName,
+		searchDomainName: hsr.Spec.ViewName,
+		resourceName:     report.Id,
+	}
+	h.apiClient.ScheduledReport[key] = report
+	return &report, nil
+}
+
+func (h *MockClientConfig) GetScheduledReport(_ context.Context, _ *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) (*humiographql.ScheduledReportDetails, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	clusterName := fmt.Sprintf("%s%s", hsr.Spec.ManagedClusterName, hsr.Spec.ExternalClusterName)
+	if !h.searchDomainNameExists(clusterName, hsr.Spec.ViewName) {
+		return nil, humioapi.SearchDomainNotFound(hsr.Spec.ViewName)
+	}
+
+	if report := FindScheduledReport(h.scheduledReportsInView(clusterName, hsr.Spec.ViewName), hsr.Status.ID, hsr.Spec.Name); report != nil {
+		return report, nil
+	}
+	return nil, humioapi.ScheduledReportNotFound(hsr.Spec.Name)
+}
+
+func (h *MockClientConfig) UpdateScheduledReport(_ context.Context, _ *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport, current *humiographql.ScheduledReportDetails, dashboardID string, password *string) (*humiographql.ScheduledReportDetails, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	key := resourceKey{
+		clusterName:      fmt.Sprintf("%s%s", hsr.Spec.ManagedClusterName, hsr.Spec.ExternalClusterName),
+		searchDomainName: hsr.Spec.ViewName,
+		resourceName:     current.GetId(),
+	}
+	existing, found := h.apiClient.ScheduledReport[key]
+	if !found {
+		return nil, humioapi.ScheduledReportNotFound(hsr.Spec.Name)
+	}
+
+	report := ScheduledReportDetailsFromSpec(hsr, dashboardID)
+	report.Id = existing.Id
+	report.Status = existing.Status
+	report.IsPasswordDefined = existing.IsPasswordDefined
+	if password != nil {
+		report.IsPasswordDefined = *password != ""
+	}
+	h.apiClient.ScheduledReport[key] = report
+	return &report, nil
+}
+
+func (h *MockClientConfig) DeleteScheduledReport(_ context.Context, _ *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) error {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	clusterName := fmt.Sprintf("%s%s", hsr.Spec.ManagedClusterName, hsr.Spec.ExternalClusterName)
+	report := FindScheduledReport(h.scheduledReportsInView(clusterName, hsr.Spec.ViewName), hsr.Status.ID, hsr.Spec.Name)
+	if report == nil {
+		return nil
+	}
+	delete(h.apiClient.ScheduledReport, resourceKey{
+		clusterName:      clusterName,
+		searchDomainName: hsr.Spec.ViewName,
+		resourceName:     report.Id,
+	})
+	return nil
+}
+
+func (h *MockClientConfig) GetDashboardID(_ context.Context, _ *humioapi.Client, hsr *humiov1alpha1.HumioScheduledReport) (string, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+
+	clusterName := fmt.Sprintf("%s%s", hsr.Spec.ManagedClusterName, hsr.Spec.ExternalClusterName)
+	dashboards := map[string]string{}
+	for k, name := range h.apiClient.Dashboard {
+		if k.clusterName == clusterName && k.searchDomainName == hsr.Spec.ViewName {
+			dashboards[k.resourceName] = name
+		}
+	}
+	return ResolveDashboardID(dashboards, hsr.Spec.DashboardName, hsr.Spec.DashboardId)
+}
+
+func (h *MockClientConfig) IsScheduledReportEnabled(_ context.Context, _ *humioapi.Client) (bool, error) {
+	return true, nil
+}
+
+// scheduledReportsInView returns the scheduled reports in the view sorted by ID, so lookups by name are deterministic.
+// The caller must hold humioClientMu.
+func (h *MockClientConfig) scheduledReportsInView(clusterName, viewName string) []humiographql.ScheduledReportDetails {
+	var reports []humiographql.ScheduledReportDetails
+	for k, report := range h.apiClient.ScheduledReport {
+		if k.clusterName == clusterName && k.searchDomainName == viewName {
+			reports = append(reports, report)
+		}
+	}
+	slices.SortFunc(reports, func(a, b humiographql.ScheduledReportDetails) int { return strings.Compare(a.Id, b.Id) })
+	return reports
 }
 
 // V2 API methods with description and labels support (LogScale 1.200+)

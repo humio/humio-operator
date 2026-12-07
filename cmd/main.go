@@ -461,6 +461,17 @@ func setupControllers(mgr ctrl.Manager, log logr.Logger, requeuePeriod time.Dura
 			BaseLogger:  log,
 		}).SetupWithManager(mgr)
 	})
+	setupController("HumioScheduledReport", func() error {
+		return (&controller.HumioScheduledReportReconciler{
+			Client: mgr.GetClient(),
+			CommonConfig: controller.CommonConfig{
+				RequeuePeriod:    requeuePeriod,
+				EnableFinalizers: enableFinalizers,
+			},
+			HumioClient: humio.NewClient(log, userAgent),
+			BaseLogger:  log,
+		}).SetupWithManager(mgr)
+	})
 	setupController("HumioView", func() error {
 		return (&controller.HumioViewReconciler{
 			Client: mgr.GetClient(),
