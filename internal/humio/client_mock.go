@@ -19,6 +19,7 @@ package humio
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -3882,5 +3883,40 @@ func (h *MockClientConfig) DeleteEventForwarder(_ context.Context, _ *humioapi.C
 	}
 
 	delete(h.apiClient.EventForwarder, key)
+	return nil
+}
+
+// The synthetic monitor's client methods are stubs: its controller tests use their own mock.
+
+func (h *MockClientConfig) HealthJSON(_ context.Context, _ *humioapi.Client) (*HealthResponse, error) {
+	return &HealthResponse{Status: HealthStatusOK}, nil
+}
+
+func (h *MockClientConfig) IngestSyntheticEvent(_ context.Context, _ *humioapi.Client, _ string, _ string, _ string) error {
+	return nil
+}
+
+func (h *MockClientConfig) SearchSyntheticEvent(_ context.Context, _ *humioapi.Client, _ string, _ string) (*SyntheticEvent, error) {
+	return nil, nil
+}
+
+// CreateSearchQueryJob rejects a query job for a repository that no cluster has, as LogScale
+// does with a 4xx, and accepts any other. The HTTP client does not say which cluster it targets.
+func (h *MockClientConfig) CreateSearchQueryJob(_ context.Context, _ *humioapi.Client, repository string, _ string, _ string) (string, error) {
+	humioClientMu.Lock()
+	defer humioClientMu.Unlock()
+	for key := range h.apiClient.Repository {
+		if key.resourceName == repository {
+			return "", nil
+		}
+	}
+	return "", &QueryJobRejectedError{StatusCode: http.StatusNotFound}
+}
+
+func (h *MockClientConfig) PollSearchQueryJob(_ context.Context, _ *humioapi.Client, _ string, _ string) (*QueryJobResult, error) {
+	return &QueryJobResult{Done: true}, nil
+}
+
+func (h *MockClientConfig) DeleteSearchQueryJob(_ context.Context, _ *humioapi.Client, _ string, _ string) error {
 	return nil
 }

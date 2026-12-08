@@ -1032,6 +1032,17 @@ func registerControllers(k8sOperatorManager ctrl.Manager, log logr.Logger) {
 	}).SetupWithManager(k8sOperatorManager)
 	Expect(err).NotTo(HaveOccurred())
 
+	err = (&controller.HumioSyntheticMonitorReconciler{
+		Client: k8sOperatorManager.GetClient(),
+		CommonConfig: controller.CommonConfig{
+			RequeuePeriod: requeuePeriod,
+		},
+		HumioClient: humioClient,
+		BaseLogger:  log,
+		Namespace:   clusterKey.Namespace,
+	}).SetupWithManager(k8sOperatorManager)
+	Expect(err).NotTo(HaveOccurred())
+
 	// we create the namespace as other resources depend on it
 	testScheme = k8sOperatorManager.GetScheme()
 	k8sClient = k8sOperatorManager.GetClient()

@@ -24,6 +24,10 @@ import (
 
 const metricLabelNamespace = "namespace"
 const metricLabelPool = "pool"
+const metricLabelCluster = "cluster"
+const metricLabelClusterState = "cluster_state"
+const metricLabelMonitor = "monitor"
+const metricLabelProbeType = "probe_type"
 
 var (
 	// ReconcileDurationSeconds tracks reconcile loop duration.

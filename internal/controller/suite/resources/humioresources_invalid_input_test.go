@@ -9,10 +9,12 @@ import (
 	humiov1alpha1 "github.com/humio/humio-operator/api/v1alpha1"
 	humiov1beta1 "github.com/humio/humio-operator/api/v1beta1"
 	"github.com/humio/humio-operator/internal/api/humiographql"
+	"github.com/humio/humio-operator/internal/controller"
 	"github.com/humio/humio-operator/internal/helpers"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -2369,3 +2371,235 @@ func invalidScheduledReport(mutate func(*humiov1alpha1.HumioScheduledReportSpec)
 	mutate(&hsr.Spec)
 	return hsr
 }
+
+var _ = Describe("HumioSyntheticMonitorCRD", Label("envtest", "dummy", "real"), func() {
+	tokenRef := &humiov1alpha1.SyntheticMonitorSecretKeyRef{Name: "ingest-token"}
+
+	DescribeTable("invalid inputs should be rejected by the constraints in the CRD/API",
+		func(expectedOutput string, invalidInput humiov1alpha1.HumioSyntheticMonitor) {
+			err := k8sClient.Create(context.TODO(), &invalidInput)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(expectedOutput))
+		},
+		// Each Entry has a name and the parameters for the function above
+		Entry("both managedClusterName and externalClusterName set", "exactly one of managedClusterName or externalClusterName must be set", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName:  "test-cluster",
+				ExternalClusterName: "test-external-cluster",
+			},
+		}),
+		Entry("neither managedClusterName nor externalClusterName set", "exactly one of managedClusterName or externalClusterName must be set", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec:       humiov1alpha1.HumioSyntheticMonitorSpec{},
+		}),
+		Entry("ingestProbe enabled without repositoryName", "repositoryName or ingestProbe.repositoryName is required when ingestProbe is enabled", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		Entry("searchProbe enabled without repositoryName", "repositoryName or searchProbe.repositoryName is required when searchProbe is enabled", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true},
+			},
+		}),
+		Entry("ingestProbe enabled without ingestTokenSecretRef", "ingestTokenSecretRef is required when ingestProbe is enabled", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true},
+			},
+		}),
+		Entry("logScaleExport enabled without repositoryName", "repositoryName or logScaleExport.repositoryName is required when export is enabled", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		Entry("logScaleExport enabled without ingestTokenSecretRef", "logScaleExport.ingestTokenSecretRef is required when export is enabled", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true, RepositoryName: "test-export-repository"},
+			},
+		}),
+		Entry("healthProbe timeoutSeconds not less than intervalSeconds", "timeoutSeconds must be less than intervalSeconds", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				HealthProbe:        &humiov1alpha1.HealthProbeSpec{Enabled: true, IntervalSeconds: 20, TimeoutSeconds: 20},
+			},
+		}),
+		Entry("ingestProbe timeoutSeconds not less than intervalSeconds", "timeoutSeconds must be less than intervalSeconds", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, IntervalSeconds: 10, TimeoutSeconds: 10, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		// A token belongs to one repository, and the managed repository's only token is the one
+		// the operator makes, so an own token there is always rejected by LogScale with 403.
+		Entry("managed ingest probe with its own token but no repository", "ingestProbe.ingestTokenSecretRef needs ingestProbe.repositoryName or repositoryName when managedRepository is true", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				ManagedRepository:  true,
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		Entry("managed export with its own token but no repository", "logScaleExport.ingestTokenSecretRef needs logScaleExport.repositoryName or repositoryName when managedRepository is true", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				ManagedRepository:  true,
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		Entry("ingestProbe verifyDelaySeconds above 60", "spec.ingestProbe.verifyDelaySeconds in body should be less than or equal to 60", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, VerifyDelaySeconds: 61, IngestTokenSecretRef: tokenRef},
+			},
+		}),
+		Entry("searchProbe maxDurationSeconds not less than intervalSeconds", "maxDurationSeconds must be less than intervalSeconds", humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true, IntervalSeconds: 60, MaxDurationSeconds: 60},
+			},
+		}),
+	)
+
+	// The rules above must not reject a monitor that sets everything they require.
+	It("should accept a valid monitor", func() {
+		valid := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				HealthProbe:        &humiov1alpha1.HealthProbeSpec{Enabled: true},
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true},
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true, RepositoryName: "test-export-repository", IngestTokenSecretRef: tokenRef},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), valid, client.DryRunAll)).To(Succeed())
+	})
+
+	It("should accept verifyDelaySeconds at its maximum", func() {
+		monitor := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, VerifyDelaySeconds: 60, IngestTokenSecretRef: tokenRef},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+	})
+
+	// An own token is fine with managedRepository as long as it names the repository it belongs to.
+	It("should accept a managed monitor whose own token names its repository", func() {
+		monitor := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				ManagedRepository:  true,
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true, RepositoryName: "own-repository", IngestTokenSecretRef: tokenRef},
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true, RepositoryName: "results", IngestTokenSecretRef: tokenRef},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+	})
+
+	// managedRepository stands in for every repository and ingest token the spec leaves out.
+	It("should accept a managed monitor that names no repository or token", func() {
+		monitor := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				ManagedRepository:  true,
+				HealthProbe:        &humiov1alpha1.HealthProbeSpec{Enabled: true},
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true},
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true},
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+	})
+
+	// spec.repositoryName is the default each probe and export can override, so a monitor that
+	// sets only the per-probe repositories, or only the default, is valid.
+	DescribeTable("should accept a repository set only per probe or only as the default",
+		func(spec humiov1alpha1.HumioSyntheticMonitorSpec) {
+			spec.ManagedClusterName = "test-cluster"
+			monitor := &humiov1alpha1.HumioSyntheticMonitor{
+				ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+				Spec:       spec,
+			}
+			Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+		},
+		Entry("only per-probe repositories", humiov1alpha1.HumioSyntheticMonitorSpec{
+			IngestProbe:    &humiov1alpha1.IngestProbeSpec{Enabled: true, RepositoryName: "ingest-repository", IngestTokenSecretRef: tokenRef},
+			SearchProbe:    &humiov1alpha1.SearchProbeSpec{Enabled: true, RepositoryName: "search-repository"},
+			LogScaleExport: &humiov1alpha1.LogScaleExportSpec{Enabled: true, RepositoryName: "test-export-repository", IngestTokenSecretRef: tokenRef},
+		}),
+		Entry("only the default repository", humiov1alpha1.HumioSyntheticMonitorSpec{
+			RepositoryName: "test-repository",
+			IngestProbe:    &humiov1alpha1.IngestProbeSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+			SearchProbe:    &humiov1alpha1.SearchProbeSpec{Enabled: true},
+			LogScaleExport: &humiov1alpha1.LogScaleExportSpec{Enabled: true, IngestTokenSecretRef: tokenRef},
+		}),
+	)
+
+	// The search probe searches one day by default, as the third-party search availability test
+	// does, and has no limit on how many events the search may scan.
+	It("should default the search window to one day", func() {
+		monitor := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				RepositoryName:     "test-repository",
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+		Expect(monitor.Spec.SearchProbe.SearchWindow).To(Equal("1d"))
+	})
+
+	// The operator fills in the probes a managed monitor leaves out with the CRD's field defaults
+	// (applyManagedProbeDefaults), because the API server defaults only the sections that are
+	// present. This keeps the two sets of defaults from drifting apart: the API server's
+	// defaults for an explicit, enabled section must be exactly what the operator fills in.
+	It("should default an enabled probe section to the values the operator fills in for a managed monitor", func() {
+		monitor := &humiov1alpha1.HumioSyntheticMonitor{
+			ObjectMeta: metav1.ObjectMeta{Name: "synthetic-monitor", Namespace: defaultNamespace},
+			Spec: humiov1alpha1.HumioSyntheticMonitorSpec{
+				ManagedClusterName: "test-cluster",
+				ManagedRepository:  true,
+				HealthProbe:        &humiov1alpha1.HealthProbeSpec{Enabled: true},
+				IngestProbe:        &humiov1alpha1.IngestProbeSpec{Enabled: true},
+				SearchProbe:        &humiov1alpha1.SearchProbeSpec{Enabled: true},
+				LogScaleExport:     &humiov1alpha1.LogScaleExportSpec{Enabled: true},
+			},
+		}
+		Expect(k8sClient.Create(context.TODO(), monitor, client.DryRunAll)).To(Succeed())
+
+		filled := &humiov1alpha1.HumioSyntheticMonitor{Spec: humiov1alpha1.HumioSyntheticMonitorSpec{ManagedRepository: true}}
+		controller.ApplyManagedProbeDefaults(filled)
+		Expect(*monitor.Spec.HealthProbe).To(Equal(*filled.Spec.HealthProbe))
+		Expect(*monitor.Spec.IngestProbe).To(Equal(*filled.Spec.IngestProbe))
+		Expect(*monitor.Spec.SearchProbe).To(Equal(*filled.Spec.SearchProbe))
+		Expect(*monitor.Spec.LogScaleExport).To(Equal(*filled.Spec.LogScaleExport))
+	})
+})

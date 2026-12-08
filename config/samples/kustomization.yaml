@@ -38,4 +38,5 @@ resources:
 - core_v1alpha1_humioorganizationtoken.yaml
 - core_v1alpha1_humiopackageregistry.yaml
 - core_v1alpha1_humiopackage.yaml
+- core_v1alpha1_humiosyntheticmonitor.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

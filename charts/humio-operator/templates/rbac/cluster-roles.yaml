@@ -225,6 +225,9 @@ rules:
   - humioscheduledreports
   - humioscheduledreports/finalizers
   - humioscheduledreports/status
+  - humiosyntheticmonitors
+  - humiosyntheticmonitors/finalizers
+  - humiosyntheticmonitors/status
   verbs:
   - create
   - delete
