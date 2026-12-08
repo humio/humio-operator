@@ -87,6 +87,7 @@ type Client interface {
 	TelemetryClient
 	EventForwardingRulesClient
 	EventForwardersClient
+	SyntheticMonitorClient // synthetic monitoring probes (health, ingest, search)
 }
 
 type ClusterClient interface {

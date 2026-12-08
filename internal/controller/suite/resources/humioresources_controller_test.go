@@ -48,7 +48,7 @@ import (
 const (
 	emailActionExample         string = "example@example.com"
 	expectedSecretValueExample string = "secret-token"
-	totalCRDs                  int    = 35 // Bump this as we introduce new CRD's
+	totalCRDs                  int    = 36 // Bump this as we introduce new CRD's
 	exampleIPFilter            string = "example-ipfilter"
 )
 

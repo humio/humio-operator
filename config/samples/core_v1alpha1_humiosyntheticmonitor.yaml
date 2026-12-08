@@ -1,0 +1,106 @@
+apiVersion: core.humio.com/v1alpha1
+kind: HumioSyntheticMonitor
+metadata:
+  name: example-humiosyntheticmonitor-managed
+  labels:
+    app: 'humiosyntheticmonitor'
+    app.kubernetes.io/name: 'humiosyntheticmonitor'
+    app.kubernetes.io/instance: 'example-humiosyntheticmonitor-managed'
+    app.kubernetes.io/managed-by: 'manual'
+spec:
+  # REQUIRED: Specify exactly ONE of managedClusterName or externalClusterName
+  # - managedClusterName: Reference to a HumioCluster CR managed by this operator
+  # - externalClusterName: Reference to a HumioExternalCluster CR for external LogScale
+  managedClusterName: example-humiocluster
+  # externalClusterName: example-external-cluster  # Alternative: use this for external clusters
+
+  # Default repository for ingestProbe, searchProbe and logScaleExport; each can override it
+  # with its own repositoryName. REQUIRED when one of them is enabled without its own. 
+  # The health probe uses no repository.
+  # Must exist before creating this monitor (create manually or via HumioRepository CR)
+  repositoryName: "operator-metrics"
+
+  # OPTIONAL: Let the operator create the repository and ingest token instead (default: false).
+  # It creates a HumioRepository and a HumioIngestToken named <monitor>-synthetic, with the Secret
+  # <monitor>-synthetic-ingest-token, and uses them wherever this spec names no repository or
+  # ingestTokenSecretRef of its own. It never changes or deletes them, even when the monitor is deleted.
+  # It also runs the health, ingest and search probes and the export the spec leaves out, with default
+  # settings, so this is a complete monitor that exports its results to <monitor>-synthetic:
+  #   spec:
+  #     managedClusterName: example-humiocluster
+  #     managedRepository: true
+  # Set a probe's or export's enabled: false to turn it off.
+  # managedRepository: true
+
+  # OPTIONAL: Health probe - reads LogScale's built-in health checks (GET /api/v1/health-json)
+  # Default: disabled. Recommended for basic availability monitoring.
+  healthProbe:
+    enabled: true
+    # Optional: How often to check health (default: 30s, min: 5s)
+    intervalSeconds: 30
+    # Optional: HTTP timeout per check (default: 10s, min: 1s, max: 30s)
+    # Must be less than intervalSeconds
+    timeoutSeconds: 10
+
+  # OPTIONAL: Ingest probe - measures end-to-end ingest latency
+  # Posts a synthetic event, then verifies it's searchable in LogScale
+  # Default: disabled. Recommended for SLO/SLI monitoring.
+  ingestProbe:
+    enabled: true
+    # Optional: How often to run ingest cycles (default: 60s, min: 45s)
+    # WARNING: If searchProbe is also enabled, this must satisfy:
+    #   2 × intervalSeconds > searchProbe.maxDurationSeconds + 10
+    # (ingest verify waits for search to complete)
+    intervalSeconds: 60
+    # Optional: HTTP timeout for ingest POST (default: 10s, min: 1s, max: 30s)
+    # Must be less than intervalSeconds
+    timeoutSeconds: 10
+    # Optional: Delay between verify retries (default: 5s, min: 1s)
+    verifyDelaySeconds: 5
+    # Optional: Verify retries after the first search before declaring failure (default: 6, min: 1)
+    # Total verify window = verifyDelaySeconds × maxVerifyRetries (6 retries = 7 searches, about 35s)
+    maxVerifyRetries: 6
+    # Optional: Repository to post and verify the synthetic event in (default: spec.repositoryName)
+    # repositoryName: "operator-metrics"
+    # REQUIRED when ingestProbe.enabled = true
+    # Secret containing an ingest token for the ingest probe's repository
+    # Create the secret manually or via HumioIngestToken CR
+    ingestTokenSecretRef:
+      name: "operator-metrics-ingest-token"  # Secret name in same namespace
+      key: "token"                            # Key within the secret holding the token
+
+  # OPTIONAL: Search probe - measures search availability
+  # Runs "count()" over searchWindow in the search probe's repository and verifies
+  # LogScale completes it within maxDurationSeconds without warnings or cancellation
+  # Default: disabled. Recommended for search SLO/SLI monitoring.
+  searchProbe:
+    enabled: true
+    # Optional: Time between search cycles (default: 900s = 15min, min: 60s)
+    # This is measured from end of one cycle to start of the next
+    intervalSeconds: 900
+    # Optional: How far back to search (default: "1d")
+    # Format: number + unit (s|m|h|d), e.g., "30m", "2h", "1d"
+    searchWindow: "1d"
+    # Optional: Max allowed search duration (default: 60s, min: 1s, max: 300s)
+    # Must be less than intervalSeconds
+    # Search that takes longer is marked as failed
+    maxDurationSeconds: 60
+    # Optional: Delay between search status polls (default: 2s, min: 1s)
+    pollDelaySeconds: 2
+    # Optional: Repository the count() runs in (default: spec.repositoryName)
+    # repositoryName: "operator-metrics"
+
+  # OPTIONAL: Export probe results as LogScale events for dashboards/analysis
+  # Each completed probe cycle (health/ingest/search) exports one event with:
+  #   probe_type, success (true/false), latency_ms, trace_id, timestamp, monitor metadata
+  # Default: disabled. Enable this to build Grafana dashboards from probe metrics.
+  logScaleExport:
+    enabled: true
+    # Optional: Repository to send probe result events (default: spec.repositoryName)
+    repositoryName: "operator-metrics"
+    # REQUIRED when logScaleExport.enabled = true
+    # Secret containing an ingest token for the export repository
+    ingestTokenSecretRef:
+      name: "operator-metrics-ingest-token"
+      key: "token"
+
