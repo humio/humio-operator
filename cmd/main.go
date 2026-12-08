@@ -650,5 +650,17 @@ func setupControllers(mgr ctrl.Manager, log logr.Logger, requeuePeriod time.Dura
 			BaseLogger:  log,
 		}).SetupWithManager(mgr)
 	})
+	setupControllerNoExit("HumioSyntheticMonitor", func() error {
+		return (&controller.HumioSyntheticMonitorReconciler{
+			Client: mgr.GetClient(),
+			CommonConfig: controller.CommonConfig{
+				RequeuePeriod:    requeuePeriod,
+				EnableFinalizers: enableFinalizers,
+			},
+			HumioClient:         humio.NewClient(log, userAgent),
+			BaseLogger:          log,
+			EmittedHealthChecks: &controller.EmittedHealthChecks{},
+		}).SetupWithManager(mgr)
+	})
 	// +kubebuilder:scaffold:builder
 }

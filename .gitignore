@@ -89,3 +89,4 @@ humio-operator.iml
 cmd/__debug*
 .mirrord/
 docs/plans
+hack/monitoring/

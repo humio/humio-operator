@@ -226,6 +226,7 @@ func TestEnableFinalizers_MultipleResourceTypes(t *testing.T) {
 		{"HumioScheduledSearch", &humiov1alpha1.HumioScheduledSearch{ObjectMeta: metav1.ObjectMeta{Name: "h"}}},
 		{"HumioUser", &humiov1alpha1.HumioUser{ObjectMeta: metav1.ObjectMeta{Name: "i"}}},
 		{"HumioScheduledReport", &humiov1alpha1.HumioScheduledReport{ObjectMeta: metav1.ObjectMeta{Name: "j"}}},
+		{"HumioSyntheticMonitor", &humiov1alpha1.HumioSyntheticMonitor{ObjectMeta: metav1.ObjectMeta{Name: "k"}}},
 	}
 
 	for _, r := range resources {

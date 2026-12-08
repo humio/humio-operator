@@ -63,6 +63,8 @@ Resource Types:
 
 - [HumioScheduledSearch](#humioscheduledsearch)
 
+- [HumioSyntheticMonitor](#humiosyntheticmonitor)
+
 - [HumioSystemPermissionRole](#humiosystempermissionrole)
 
 - [HumioSystemToken](#humiosystemtoken)
@@ -86118,6 +86120,875 @@ with respect to the current state of the instance.<br/>
           <br/>
             <i>Format</i>: int64<br/>
             <i>Minimum</i>: 0<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+## HumioSyntheticMonitor
+<sup><sup>[↩ Parent](#corehumiocomv1alpha1 )</sup></sup>
+
+
+
+
+
+
+HumioSyntheticMonitor is the Schema for the humiosyntheticmonitors API.
+
+Prometheus cardinality model: each monitor emits metrics with labels
+(namespace, cluster, cluster_state, monitor, probe_type) plus up to
+maxEmittedCheckNames (50) per-check gauges for the health probe.
+Plan for namespace × cluster × monitor × 50 series per monitor instance.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+      <td><b>apiVersion</b></td>
+      <td>string</td>
+      <td>core.humio.com/v1alpha1</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b>kind</b></td>
+      <td>string</td>
+      <td>HumioSyntheticMonitor</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#objectmeta-v1-meta">metadata</a></b></td>
+      <td>object</td>
+      <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
+      <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspec">spec</a></b></td>
+        <td>object</td>
+        <td>
+          HumioSyntheticMonitorSpec defines the desired state of HumioSyntheticMonitor.
+Any spec change bumps metadata.generation, which resets ObservedGeneration and
+all probe state — every enabled probe restarts its cycle from scratch.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.managedClusterName) != has(self.externalClusterName): exactly one of managedClusterName or externalClusterName must be set</li><li>!has(self.ingestProbe) || !self.ingestProbe.enabled || has(self.ingestProbe.repositoryName) || has(self.repositoryName) || (has(self.managedRepository) && self.managedRepository): repositoryName or ingestProbe.repositoryName is required when ingestProbe is enabled, unless managedRepository is true</li><li>!has(self.searchProbe) || !self.searchProbe.enabled || has(self.searchProbe.repositoryName) || has(self.repositoryName) || (has(self.managedRepository) && self.managedRepository): repositoryName or searchProbe.repositoryName is required when searchProbe is enabled, unless managedRepository is true</li><li>!has(self.logScaleExport) || !self.logScaleExport.enabled || has(self.logScaleExport.repositoryName) || has(self.repositoryName) || (has(self.managedRepository) && self.managedRepository): repositoryName or logScaleExport.repositoryName is required when export is enabled, unless managedRepository is true</li><li>!has(self.ingestProbe) || !self.ingestProbe.enabled || has(self.ingestProbe.ingestTokenSecretRef) || (has(self.managedRepository) && self.managedRepository): ingestTokenSecretRef is required when ingestProbe is enabled, unless managedRepository is true</li><li>!has(self.logScaleExport) || !self.logScaleExport.enabled || has(self.logScaleExport.ingestTokenSecretRef) || (has(self.managedRepository) && self.managedRepository): logScaleExport.ingestTokenSecretRef is required when export is enabled, unless managedRepository is true</li><li>!(has(self.managedRepository) && self.managedRepository) || !has(self.ingestProbe) || !has(self.ingestProbe.ingestTokenSecretRef) || has(self.ingestProbe.repositoryName) || has(self.repositoryName): ingestProbe.ingestTokenSecretRef needs ingestProbe.repositoryName or repositoryName when managedRepository is true: a token writes only to its own repository, and the managed repository's token is the managed one</li><li>!(has(self.managedRepository) && self.managedRepository) || !has(self.logScaleExport) || !has(self.logScaleExport.ingestTokenSecretRef) || has(self.logScaleExport.repositoryName) || has(self.repositoryName): logScaleExport.ingestTokenSecretRef needs logScaleExport.repositoryName or repositoryName when managedRepository is true: a token writes only to its own repository, and the managed repository's token is the managed one</li><li>!has(self.ingestProbe) || !self.ingestProbe.enabled || !has(self.searchProbe) || !self.searchProbe.enabled || (self.ingestProbe.intervalSeconds * 2 > self.searchProbe.maxDurationSeconds + 10): ingestProbe.intervalSeconds must be large enough that 2×intervalSeconds exceeds searchProbe.maxDurationSeconds plus buffer (the ingest verify runs after search completes)</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorstatus">status</a></b></td>
+        <td>object</td>
+        <td>
+          HumioSyntheticMonitorStatus defines the observed state of HumioSyntheticMonitor.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec
+<sup><sup>[↩ Parent](#humiosyntheticmonitor)</sup></sup>
+
+
+
+HumioSyntheticMonitorSpec defines the desired state of HumioSyntheticMonitor.
+Any spec change bumps metadata.generation, which resets ObservedGeneration and
+all probe state — every enabled probe restarts its cycle from scratch.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>externalClusterName</b></td>
+        <td>string</td>
+        <td>
+          ExternalClusterName refers to a HumioExternalCluster.
+Exactly one of ManagedClusterName or ExternalClusterName must be set.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspechealthprobe">healthProbe</a></b></td>
+        <td>object</td>
+        <td>
+          HealthProbe configures the health endpoint probe.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.timeoutSeconds < self.intervalSeconds: timeoutSeconds must be less than intervalSeconds</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspecingestprobe">ingestProbe</a></b></td>
+        <td>object</td>
+        <td>
+          IngestProbe configures the ingest pipeline latency probe.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.timeoutSeconds < self.intervalSeconds: timeoutSeconds must be less than intervalSeconds</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspeclogscaleexport">logScaleExport</a></b></td>
+        <td>object</td>
+        <td>
+          LogScaleExport configures optional dual-export of probe results as LogScale events.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>managedClusterName</b></td>
+        <td>string</td>
+        <td>
+          ManagedClusterName refers to a HumioCluster managed by the operator.
+Exactly one of ManagedClusterName or ExternalClusterName must be set.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>managedRepository</b></td>
+        <td>boolean</td>
+        <td>
+          ManagedRepository makes the operator create, for this monitor, a HumioRepository and a
+HumioIngestToken named <monitor>-synthetic, with the token's Secret
+<monitor>-synthetic-ingest-token, and use them wherever the spec names no repository or
+ingest token of its own. The operator creates them only when they are missing, and never
+changes or deletes them: deleting the monitor leaves the repository, its data and the token.
+It also runs the health, ingest and search probes and the export the spec leaves out, with
+their default settings, so a spec with only the cluster and managedRepository: true monitors
+the cluster and exports the results to the managed repository; set a probe's or export's
+enabled to false to turn it off.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>repositoryName</b></td>
+        <td>string</td>
+        <td>
+          RepositoryName is the default LogScale repository for the ingest probe, the search probe
+and export. Each of them can override it with its own repositoryName. Required when an
+enabled ingest probe, search probe or export does not set its own repositoryName, unless
+managedRepository is true.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspecsearchprobe">searchProbe</a></b></td>
+        <td>object</td>
+        <td>
+          SearchProbe configures the search availability probe.<br/>
+          <br/>
+            <i>Validations</i>:<li>self.maxDurationSeconds < self.intervalSeconds: maxDurationSeconds must be less than intervalSeconds</li>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.healthProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspec)</sup></sup>
+
+
+
+HealthProbe configures the health endpoint probe.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Enabled activates the health endpoint probe.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>intervalSeconds</b></td>
+        <td>integer</td>
+        <td>
+          IntervalSeconds is the probe execution interval.<br/>
+          <br/>
+            <i>Default</i>: 30<br/>
+            <i>Minimum</i>: 5<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>timeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          TimeoutSeconds is the per-probe HTTP timeout.<br/>
+          <br/>
+            <i>Default</i>: 10<br/>
+            <i>Minimum</i>: 1<br/>
+            <i>Maximum</i>: 30<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.ingestProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspec)</sup></sup>
+
+
+
+IngestProbe configures the ingest pipeline latency probe.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Enabled activates the ingest probe.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspecingestprobeingesttokensecretref">ingestTokenSecretRef</a></b></td>
+        <td>object</td>
+        <td>
+          IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+token for the ingest probe's repository. Required when the probe is enabled. The ingest token posts
+the synthetic event; the cluster admin API token is used only for the search that verifies
+it, so the token that writes is not the one that reads.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>intervalSeconds</b></td>
+        <td>integer</td>
+        <td>
+          IntervalSeconds is the probe execution interval.<br/>
+          <br/>
+            <i>Default</i>: 60<br/>
+            <i>Minimum</i>: 45<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>maxVerifyRetries</b></td>
+        <td>integer</td>
+        <td>
+          MaxVerifyRetries is the maximum number of verify attempts before declaring failure.<br/>
+          <br/>
+            <i>Default</i>: 6<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>repositoryName</b></td>
+        <td>string</td>
+        <td>
+          RepositoryName is the repository the ingest probe posts its synthetic event to and
+searches to verify it. Defaults to spec.repositoryName.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>timeoutSeconds</b></td>
+        <td>integer</td>
+        <td>
+          TimeoutSeconds is the per-probe HTTP timeout.<br/>
+          <br/>
+            <i>Default</i>: 10<br/>
+            <i>Minimum</i>: 1<br/>
+            <i>Maximum</i>: 30<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>verifyDelaySeconds</b></td>
+        <td>integer</td>
+        <td>
+          VerifyDelaySeconds is the wait after posting the synthetic event and between verify
+searches. At most 60, so a verify always runs before the shortest stale limit,
+2 × the 45 s minimum intervalSeconds.<br/>
+          <br/>
+            <i>Default</i>: 5<br/>
+            <i>Minimum</i>: 1<br/>
+            <i>Maximum</i>: 60<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.ingestProbe.ingestTokenSecretRef
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspecingestprobe)</sup></sup>
+
+
+
+IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+token for the ingest probe's repository. Required when the probe is enabled. The ingest token posts
+the synthetic event; the cluster admin API token is used only for the search that verifies
+it, so the token that writes is not the one that reads.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name is the name of the Secret.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          Key is the key within the Secret data. Defaults to "token".<br/>
+          <br/>
+            <i>Default</i>: token<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.logScaleExport
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspec)</sup></sup>
+
+
+
+LogScaleExport configures optional dual-export of probe results as LogScale events.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Enabled activates LogScale event export.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorspeclogscaleexportingesttokensecretref">ingestTokenSecretRef</a></b></td>
+        <td>object</td>
+        <td>
+          IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+token for the export repository. Required when export is enabled.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>repositoryName</b></td>
+        <td>string</td>
+        <td>
+          RepositoryName is the export target repository. Defaults to spec.repositoryName.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.logScaleExport.ingestTokenSecretRef
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspeclogscaleexport)</sup></sup>
+
+
+
+IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+token for the export repository. Required when export is enabled.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name is the name of the Secret.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          Key is the key within the Secret data. Defaults to "token".<br/>
+          <br/>
+            <i>Default</i>: token<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.spec.searchProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorspec)</sup></sup>
+
+
+
+SearchProbe configures the search availability probe.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>enabled</b></td>
+        <td>boolean</td>
+        <td>
+          Enabled activates the search probe.<br/>
+          <br/>
+            <i>Default</i>: false<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>intervalSeconds</b></td>
+        <td>integer</td>
+        <td>
+          IntervalSeconds is the time from the end of one search cycle to the start of the next.
+The default is 900 seconds (15 minutes).
+A shorter interval gives more samples and earlier detection, at the cost of more load.<br/>
+          <br/>
+            <i>Default</i>: 900<br/>
+            <i>Minimum</i>: 60<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>maxDurationSeconds</b></td>
+        <td>integer</td>
+        <td>
+          MaxDurationSeconds is the longest a search cycle may take, from creating the query job
+until LogScale reports it done, for the cycle to pass. The operator stops waiting and
+fails the cycle once this much time has passed.<br/>
+          <br/>
+            <i>Default</i>: 60<br/>
+            <i>Minimum</i>: 1<br/>
+            <i>Maximum</i>: 300<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>pollDelaySeconds</b></td>
+        <td>integer</td>
+        <td>
+          PollDelaySeconds is the delay between polls of the query job when LogScale gives no
+pollAfter hint; otherwise the operator waits as long as LogScale asks.<br/>
+          <br/>
+            <i>Default</i>: 2<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>repositoryName</b></td>
+        <td>string</td>
+        <td>
+          RepositoryName is the repository the count() runs in. Defaults to spec.repositoryName.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>searchWindow</b></td>
+        <td>string</td>
+        <td>
+          SearchWindow is how far back the count() searches, as a LogScale relative time.<br/>
+          <br/>
+            <i>Default</i>: 1d<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status
+<sup><sup>[↩ Parent](#humiosyntheticmonitor)</sup></sup>
+
+
+
+HumioSyntheticMonitorStatus defines the observed state of HumioSyntheticMonitor.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#humiosyntheticmonitorstatusconditionsindex">conditions</a></b></td>
+        <td>[]object</td>
+        <td>
+          Conditions represent the latest available observations of the resource's state.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorstatusexportstatus">exportStatus</a></b></td>
+        <td>object</td>
+        <td>
+          ExportStatus holds the LogScale export circuit breaker state.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorstatushealthprobe">healthProbe</a></b></td>
+        <td>object</td>
+        <td>
+          HealthProbe holds the health probe status.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorstatusingestprobe">ingestProbe</a></b></td>
+        <td>object</td>
+        <td>
+          IngestProbe holds the ingest probe status.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>managedRepositoryCreated</b></td>
+        <td>string</td>
+        <td>
+          ManagedRepositoryCreated is the managed repository's name once LogScale has had it, for
+spec.managedRepository. Until then the probes that use it wait instead of failing against a
+repository that is still being created; from then on an unreachable repository is an
+outage, and the probes fail.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          ObservedGeneration is set to metadata.generation on each successful reconcile.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#humiosyntheticmonitorstatussearchprobe">searchProbe</a></b></td>
+        <td>object</td>
+        <td>
+          SearchProbe holds the search probe status.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status.conditions[index]
+<sup><sup>[↩ Parent](#humiosyntheticmonitorstatus)</sup></sup>
+
+
+
+Condition contains details for one aspect of the current state of this API Resource.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>lastTransitionTime</b></td>
+        <td>string</td>
+        <td>
+          lastTransitionTime is the last time the condition transitioned from one status to another.
+This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          message is a human readable message indicating details about the transition.
+This may be an empty string.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>reason</b></td>
+        <td>string</td>
+        <td>
+          reason contains a programmatic identifier indicating the reason for the condition's last transition.
+Producers of specific condition types may define expected values and meanings for this field,
+and whether the values are considered a guaranteed API.
+The value should be a CamelCase string.
+This field may not be empty.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>status</b></td>
+        <td>enum</td>
+        <td>
+          status of the condition, one of True, False, Unknown.<br/>
+          <br/>
+            <i>Enum</i>: True, False, Unknown<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>string</td>
+        <td>
+          type of condition in CamelCase or in foo.example.com/CamelCase.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          observedGeneration represents the .metadata.generation that the condition was set based upon.
+For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+with respect to the current state of the instance.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+            <i>Minimum</i>: 0<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status.exportStatus
+<sup><sup>[↩ Parent](#humiosyntheticmonitorstatus)</sup></sup>
+
+
+
+ExportStatus holds the LogScale export circuit breaker state.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>consecutiveFailures</b></td>
+        <td>integer</td>
+        <td>
+          ConsecutiveFailures counts sequential export failures since the last success.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>disabledUntil</b></td>
+        <td>string</td>
+        <td>
+          DisabledUntil is set when the circuit breaker trips. Export is skipped until
+this time passes, then retried (half-open). A success resets the counter and
+clears this field.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status.healthProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorstatus)</sup></sup>
+
+
+
+HealthProbe holds the health probe status.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>lastCheckResults</b></td>
+        <td>map[string]string</td>
+        <td>
+          LastCheckResults maps check name to status string from the last probe.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutedAt</b></td>
+        <td>string</td>
+        <td>
+          LastExecutedAt is the timestamp of the last probe execution.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastSuccess</b></td>
+        <td>boolean</td>
+        <td>
+          LastSuccess indicates whether the last probe execution succeeded.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status.ingestProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorstatus)</sup></sup>
+
+
+
+IngestProbe holds the ingest probe status.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>eventID</b></td>
+        <td>string</td>
+        <td>
+          EventID is the synthetic event the probe posted and has not verified yet. It is set only
+while a cycle is pending.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutedAt</b></td>
+        <td>string</td>
+        <td>
+          LastExecutedAt is the timestamp of the last completed probe cycle.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastInvalidLatencyMs</b></td>
+        <td>integer</td>
+        <td>
+          LastInvalidLatencyMs is set when the last verified event had an @ingesttimestamp too far
+before its @timestamp to be clock skew, e.g. a stale ingest time LogScale assigned after a
+restart. It holds @ingesttimestamp - @timestamp. That cycle passes ingest availability but
+has no latency sample. Zero when the last latency was valid.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastLatencyMs</b></td>
+        <td>integer</td>
+        <td>
+          LastLatencyMs is the last measured ingest latency in milliseconds: the time from the operator
+sending the event to LogScale receiving it (@ingesttimestamp - @timestamp).<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastSuccess</b></td>
+        <td>boolean</td>
+        <td>
+          LastSuccess indicates whether the last probe cycle succeeded.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>verifyRetries</b></td>
+        <td>integer</td>
+        <td>
+          VerifyRetries is the number of verify searches that have not found the pending event.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### HumioSyntheticMonitor.status.searchProbe
+<sup><sup>[↩ Parent](#humiosyntheticmonitorstatus)</sup></sup>
+
+
+
+SearchProbe holds the search probe status.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>lastDurationMs</b></td>
+        <td>integer</td>
+        <td>
+          LastDurationMs is how long the last search cycle took, timed by the operator from
+creating the query job until LogScale reported it done.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastExecutedAt</b></td>
+        <td>string</td>
+        <td>
+          LastExecutedAt is the timestamp of the last completed probe cycle.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastFailureReason</b></td>
+        <td>string</td>
+        <td>
+          LastFailureReason is why the last counted cycle failed; empty when it passed.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastProcessedEvents</b></td>
+        <td>integer</td>
+        <td>
+          LastProcessedEvents is the number of events the last search scanned. It is for
+information only and does not affect the result.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lastSuccess</b></td>
+        <td>boolean</td>
+        <td>
+          LastSuccess indicates whether the last counted probe cycle succeeded.<br/>
         </td>
         <td>false</td>
       </tr></tbody>

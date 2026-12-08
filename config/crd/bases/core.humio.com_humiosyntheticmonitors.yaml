@@ -1,0 +1,495 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.0
+  name: humiosyntheticmonitors.core.humio.com
+  labels:
+    app: 'humio-operator'
+    app.kubernetes.io/name: 'humio-operator'
+    app.kubernetes.io/instance: 'humio-operator'
+    app.kubernetes.io/managed-by: 'Helm'
+    helm.sh/chart: 'humio-operator-0.0.1'
+spec:
+  group: core.humio.com
+  names:
+    kind: HumioSyntheticMonitor
+    listKind: HumioSyntheticMonitorList
+    plural: humiosyntheticmonitors
+    shortNames:
+    - hsm
+    singular: humiosyntheticmonitor
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          HumioSyntheticMonitor is the Schema for the humiosyntheticmonitors API.
+
+          Prometheus cardinality model: each monitor emits metrics with labels
+          (namespace, cluster, cluster_state, monitor, probe_type) plus up to
+          maxEmittedCheckNames (50) per-check gauges for the health probe.
+          Plan for namespace × cluster × monitor × 50 series per monitor instance.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              HumioSyntheticMonitorSpec defines the desired state of HumioSyntheticMonitor.
+              Any spec change bumps metadata.generation, which resets ObservedGeneration and
+              all probe state — every enabled probe restarts its cycle from scratch.
+            properties:
+              externalClusterName:
+                description: |-
+                  ExternalClusterName refers to a HumioExternalCluster.
+                  Exactly one of ManagedClusterName or ExternalClusterName must be set.
+                minLength: 1
+                type: string
+              healthProbe:
+                description: HealthProbe configures the health endpoint probe.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled activates the health endpoint probe.
+                    type: boolean
+                  intervalSeconds:
+                    default: 30
+                    description: IntervalSeconds is the probe execution interval.
+                    minimum: 5
+                    type: integer
+                  timeoutSeconds:
+                    default: 10
+                    description: TimeoutSeconds is the per-probe HTTP timeout.
+                    maximum: 30
+                    minimum: 1
+                    type: integer
+                required:
+                - enabled
+                type: object
+                x-kubernetes-validations:
+                - message: timeoutSeconds must be less than intervalSeconds
+                  rule: self.timeoutSeconds < self.intervalSeconds
+              ingestProbe:
+                description: IngestProbe configures the ingest pipeline latency probe.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled activates the ingest probe.
+                    type: boolean
+                  ingestTokenSecretRef:
+                    description: |-
+                      IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+                      token for the ingest probe's repository. Required when the probe is enabled. The ingest token posts
+                      the synthetic event; the cluster admin API token is used only for the search that verifies
+                      it, so the token that writes is not the one that reads.
+                    properties:
+                      key:
+                        default: token
+                        description: Key is the key within the Secret data. Defaults
+                          to "token".
+                        type: string
+                      name:
+                        description: Name is the name of the Secret.
+                        minLength: 1
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  intervalSeconds:
+                    default: 60
+                    description: IntervalSeconds is the probe execution interval.
+                    minimum: 45
+                    type: integer
+                  maxVerifyRetries:
+                    default: 6
+                    description: MaxVerifyRetries is the maximum number of verify
+                      attempts before declaring failure.
+                    minimum: 1
+                    type: integer
+                  repositoryName:
+                    description: |-
+                      RepositoryName is the repository the ingest probe posts its synthetic event to and
+                      searches to verify it. Defaults to spec.repositoryName.
+                    minLength: 1
+                    type: string
+                  timeoutSeconds:
+                    default: 10
+                    description: TimeoutSeconds is the per-probe HTTP timeout.
+                    maximum: 30
+                    minimum: 1
+                    type: integer
+                  verifyDelaySeconds:
+                    default: 5
+                    description: |-
+                      VerifyDelaySeconds is the wait after posting the synthetic event and between verify
+                      searches. At most 60, so a verify always runs before the shortest stale limit,
+                      2 × the 45 s minimum intervalSeconds.
+                    maximum: 60
+                    minimum: 1
+                    type: integer
+                required:
+                - enabled
+                type: object
+                x-kubernetes-validations:
+                - message: timeoutSeconds must be less than intervalSeconds
+                  rule: self.timeoutSeconds < self.intervalSeconds
+              logScaleExport:
+                description: LogScaleExport configures optional dual-export of probe
+                  results as LogScale events.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled activates LogScale event export.
+                    type: boolean
+                  ingestTokenSecretRef:
+                    description: |-
+                      IngestTokenSecretRef references a Secret, in the monitor's namespace, holding an ingest
+                      token for the export repository. Required when export is enabled.
+                    properties:
+                      key:
+                        default: token
+                        description: Key is the key within the Secret data. Defaults
+                          to "token".
+                        type: string
+                      name:
+                        description: Name is the name of the Secret.
+                        minLength: 1
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  repositoryName:
+                    description: RepositoryName is the export target repository. Defaults
+                      to spec.repositoryName.
+                    minLength: 1
+                    type: string
+                required:
+                - enabled
+                type: object
+              managedClusterName:
+                description: |-
+                  ManagedClusterName refers to a HumioCluster managed by the operator.
+                  Exactly one of ManagedClusterName or ExternalClusterName must be set.
+                minLength: 1
+                type: string
+              managedRepository:
+                description: |-
+                  ManagedRepository makes the operator create, for this monitor, a HumioRepository and a
+                  HumioIngestToken named <monitor>-synthetic, with the token's Secret
+                  <monitor>-synthetic-ingest-token, and use them wherever the spec names no repository or
+                  ingest token of its own. The operator creates them only when they are missing, and never
+                  changes or deletes them: deleting the monitor leaves the repository, its data and the token.
+                  It also runs the health, ingest and search probes and the export the spec leaves out, with
+                  their default settings, so a spec with only the cluster and managedRepository: true monitors
+                  the cluster and exports the results to the managed repository; set a probe's or export's
+                  enabled to false to turn it off.
+                type: boolean
+              repositoryName:
+                description: |-
+                  RepositoryName is the default LogScale repository for the ingest probe, the search probe
+                  and export. Each of them can override it with its own repositoryName. Required when an
+                  enabled ingest probe, search probe or export does not set its own repositoryName, unless
+                  managedRepository is true.
+                minLength: 1
+                type: string
+              searchProbe:
+                description: SearchProbe configures the search availability probe.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled activates the search probe.
+                    type: boolean
+                  intervalSeconds:
+                    default: 900
+                    description: |-
+                      IntervalSeconds is the time from the end of one search cycle to the start of the next.
+                      The default is 900 seconds (15 minutes).
+                      A shorter interval gives more samples and earlier detection, at the cost of more load.
+                    minimum: 60
+                    type: integer
+                  maxDurationSeconds:
+                    default: 60
+                    description: |-
+                      MaxDurationSeconds is the longest a search cycle may take, from creating the query job
+                      until LogScale reports it done, for the cycle to pass. The operator stops waiting and
+                      fails the cycle once this much time has passed.
+                    maximum: 300
+                    minimum: 1
+                    type: integer
+                  pollDelaySeconds:
+                    default: 2
+                    description: |-
+                      PollDelaySeconds is the delay between polls of the query job when LogScale gives no
+                      pollAfter hint; otherwise the operator waits as long as LogScale asks.
+                    minimum: 1
+                    type: integer
+                  repositoryName:
+                    description: RepositoryName is the repository the count() runs
+                      in. Defaults to spec.repositoryName.
+                    minLength: 1
+                    type: string
+                  searchWindow:
+                    default: 1d
+                    description: SearchWindow is how far back the count() searches,
+                      as a LogScale relative time.
+                    pattern: ^[1-9][0-9]*(s|m|h|d)$
+                    type: string
+                required:
+                - enabled
+                type: object
+                x-kubernetes-validations:
+                - message: maxDurationSeconds must be less than intervalSeconds
+                  rule: self.maxDurationSeconds < self.intervalSeconds
+            type: object
+            x-kubernetes-validations:
+            - message: exactly one of managedClusterName or externalClusterName must
+                be set
+              rule: has(self.managedClusterName) != has(self.externalClusterName)
+            - message: repositoryName or ingestProbe.repositoryName is required when
+                ingestProbe is enabled, unless managedRepository is true
+              rule: '!has(self.ingestProbe) || !self.ingestProbe.enabled || has(self.ingestProbe.repositoryName)
+                || has(self.repositoryName) || (has(self.managedRepository) && self.managedRepository)'
+            - message: repositoryName or searchProbe.repositoryName is required when
+                searchProbe is enabled, unless managedRepository is true
+              rule: '!has(self.searchProbe) || !self.searchProbe.enabled || has(self.searchProbe.repositoryName)
+                || has(self.repositoryName) || (has(self.managedRepository) && self.managedRepository)'
+            - message: repositoryName or logScaleExport.repositoryName is required
+                when export is enabled, unless managedRepository is true
+              rule: '!has(self.logScaleExport) || !self.logScaleExport.enabled ||
+                has(self.logScaleExport.repositoryName) || has(self.repositoryName)
+                || (has(self.managedRepository) && self.managedRepository)'
+            - message: ingestTokenSecretRef is required when ingestProbe is enabled,
+                unless managedRepository is true
+              rule: '!has(self.ingestProbe) || !self.ingestProbe.enabled || has(self.ingestProbe.ingestTokenSecretRef)
+                || (has(self.managedRepository) && self.managedRepository)'
+            - message: logScaleExport.ingestTokenSecretRef is required when export
+                is enabled, unless managedRepository is true
+              rule: '!has(self.logScaleExport) || !self.logScaleExport.enabled ||
+                has(self.logScaleExport.ingestTokenSecretRef) || (has(self.managedRepository)
+                && self.managedRepository)'
+            - message: 'ingestProbe.ingestTokenSecretRef needs ingestProbe.repositoryName
+                or repositoryName when managedRepository is true: a token writes only
+                to its own repository, and the managed repository''s token is the
+                managed one'
+              rule: '!(has(self.managedRepository) && self.managedRepository) || !has(self.ingestProbe)
+                || !has(self.ingestProbe.ingestTokenSecretRef) || has(self.ingestProbe.repositoryName)
+                || has(self.repositoryName)'
+            - message: 'logScaleExport.ingestTokenSecretRef needs logScaleExport.repositoryName
+                or repositoryName when managedRepository is true: a token writes only
+                to its own repository, and the managed repository''s token is the
+                managed one'
+              rule: '!(has(self.managedRepository) && self.managedRepository) || !has(self.logScaleExport)
+                || !has(self.logScaleExport.ingestTokenSecretRef) || has(self.logScaleExport.repositoryName)
+                || has(self.repositoryName)'
+            - message: ingestProbe.intervalSeconds must be large enough that 2×intervalSeconds
+                exceeds searchProbe.maxDurationSeconds plus buffer (the ingest verify
+                runs after search completes)
+              rule: '!has(self.ingestProbe) || !self.ingestProbe.enabled || !has(self.searchProbe)
+                || !self.searchProbe.enabled || (self.ingestProbe.intervalSeconds
+                * 2 > self.searchProbe.maxDurationSeconds + 10)'
+          status:
+            description: HumioSyntheticMonitorStatus defines the observed state of
+              HumioSyntheticMonitor.
+            properties:
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the resource's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              exportStatus:
+                description: ExportStatus holds the LogScale export circuit breaker
+                  state.
+                properties:
+                  consecutiveFailures:
+                    description: ConsecutiveFailures counts sequential export failures
+                      since the last success.
+                    type: integer
+                  disabledUntil:
+                    description: |-
+                      DisabledUntil is set when the circuit breaker trips. Export is skipped until
+                      this time passes, then retried (half-open). A success resets the counter and
+                      clears this field.
+                    format: date-time
+                    type: string
+                type: object
+              healthProbe:
+                description: HealthProbe holds the health probe status.
+                properties:
+                  lastCheckResults:
+                    additionalProperties:
+                      type: string
+                    description: LastCheckResults maps check name to status string
+                      from the last probe.
+                    type: object
+                  lastExecutedAt:
+                    description: LastExecutedAt is the timestamp of the last probe
+                      execution.
+                    format: date-time
+                    type: string
+                  lastSuccess:
+                    description: LastSuccess indicates whether the last probe execution
+                      succeeded.
+                    type: boolean
+                type: object
+              ingestProbe:
+                description: IngestProbe holds the ingest probe status.
+                properties:
+                  eventID:
+                    description: |-
+                      EventID is the synthetic event the probe posted and has not verified yet. It is set only
+                      while a cycle is pending.
+                    type: string
+                  lastExecutedAt:
+                    description: LastExecutedAt is the timestamp of the last completed
+                      probe cycle.
+                    format: date-time
+                    type: string
+                  lastInvalidLatencyMs:
+                    description: |-
+                      LastInvalidLatencyMs is set when the last verified event had an @ingesttimestamp too far
+                      before its @timestamp to be clock skew, e.g. a stale ingest time LogScale assigned after a
+                      restart. It holds @ingesttimestamp - @timestamp. That cycle passes ingest availability but
+                      has no latency sample. Zero when the last latency was valid.
+                    format: int64
+                    type: integer
+                  lastLatencyMs:
+                    description: |-
+                      LastLatencyMs is the last measured ingest latency in milliseconds: the time from the operator
+                      sending the event to LogScale receiving it (@ingesttimestamp - @timestamp).
+                    format: int64
+                    type: integer
+                  lastSuccess:
+                    description: LastSuccess indicates whether the last probe cycle
+                      succeeded.
+                    type: boolean
+                  verifyRetries:
+                    description: VerifyRetries is the number of verify searches that
+                      have not found the pending event.
+                    type: integer
+                type: object
+              managedRepositoryCreated:
+                description: |-
+                  ManagedRepositoryCreated is the managed repository's name once LogScale has had it, for
+                  spec.managedRepository. Until then the probes that use it wait instead of failing against a
+                  repository that is still being created; from then on an unreachable repository is an
+                  outage, and the probes fail.
+                type: string
+              observedGeneration:
+                description: ObservedGeneration is set to metadata.generation on each
+                  successful reconcile.
+                format: int64
+                type: integer
+              searchProbe:
+                description: SearchProbe holds the search probe status.
+                properties:
+                  lastDurationMs:
+                    description: |-
+                      LastDurationMs is how long the last search cycle took, timed by the operator from
+                      creating the query job until LogScale reported it done.
+                    format: int64
+                    type: integer
+                  lastExecutedAt:
+                    description: LastExecutedAt is the timestamp of the last completed
+                      probe cycle.
+                    format: date-time
+                    type: string
+                  lastFailureReason:
+                    description: LastFailureReason is why the last counted cycle failed;
+                      empty when it passed.
+                    type: string
+                  lastProcessedEvents:
+                    description: |-
+                      LastProcessedEvents is the number of events the last search scanned. It is for
+                      information only and does not affect the result.
+                    format: int64
+                    type: integer
+                  lastSuccess:
+                    description: LastSuccess indicates whether the last counted probe
+                      cycle succeeded.
+                    type: boolean
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
